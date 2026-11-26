@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="530" viewBox="0 0 1120 530" font-family="Segoe UI, Arial, Helvetica, sans-serif">
+  <title>Logging and dump framework: producers, collectors, recorders and consumers</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#7b8494"/>
+    </marker>
+    <style>
+      .grp { stroke-width: 1.5; rx: 8; ry: 8; }
+      .box { fill: #ffffff; stroke: #9ca3af; stroke-width: 1; rx: 4; ry: 4; }
+      .gl { font-size: 14px; font-weight: 600; }
+      .t { font-size: 13px; fill: #111827; text-anchor: middle; }
+      .s { font-size: 12px; fill: #111827; text-anchor: middle; }
+      .lbl { font-size: 11px; fill: #7b8494; }
+      .ln { stroke: #7b8494; stroke-width: 1.6; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <!-- Producers -->
+  <rect class="grp" x="20" y="10" width="240" height="510" fill="#16a34a" fill-opacity="0.12" stroke="#16a34a"/>
+  <text class="gl" fill="#16a34a" x="32" y="28">Producers</text>
+  <rect class="box" x="35" y="75" width="210" height="50"/>
+  <text class="t" x="140" y="96">BMC daemons</text>
+  <text class="s" x="140" y="113">incl. host SEL and CPER handlers</text>
+  <rect class="box" x="35" y="205" width="210" height="50"/>
+  <text class="t" x="140" y="226">Process crash</text>
+  <text class="s" x="140" y="243">core file</text>
+  <rect class="box" x="35" y="265" width="210" height="50"/>
+  <text class="t" x="140" y="286">Kernel</text>
+  <text class="s" x="140" y="303">pstore / ramoops records</text>
+  <rect class="box" x="35" y="325" width="210" height="50"/>
+  <text class="t" x="140" y="346">Host</text>
+  <text class="s" x="140" y="363">crash and platform data</text>
+  <rect class="box" x="35" y="455" width="210" height="50"/>
+  <text class="t" x="140" y="476">systemd journal</text>
+  <text class="s" x="140" y="493">daemon diagnostics</text>
+
+  <!-- Collectors -->
+  <rect class="grp" x="300" y="10" width="240" height="510" fill="#d97706" fill-opacity="0.12" stroke="#d97706"/>
+  <text class="gl" fill="#d97706" x="312" y="28">Collectors</text>
+  <rect class="box" x="315" y="205" width="210" height="50"/>
+  <text class="t" x="420" y="235">Core-file watcher</text>
+  <rect class="box" x="315" y="265" width="210" height="50"/>
+  <text class="t" x="420" y="295">pstore watcher</text>
+  <rect class="box" x="315" y="325" width="210" height="50"/>
+  <text class="t" x="420" y="346">Host transport</text>
+  <text class="s" x="420" y="363">IPMI, PLDM, platform</text>
+  <rect class="box" x="315" y="405" width="210" height="50"/>
+  <text class="t" x="420" y="426">Collection script</text>
+  <text class="s" x="420" y="443">plugins build the archive</text>
+
+  <!-- Recorders -->
+  <rect class="grp" x="580" y="10" width="240" height="510" fill="#2563eb" fill-opacity="0.12" stroke="#2563eb"/>
+  <text class="gl" fill="#3b82f6" x="592" y="28">Recorders</text>
+  <rect class="box" x="595" y="40" width="210" height="120"/>
+  <text class="t" x="700" y="94">Log manager</text>
+  <text class="s" x="700" y="112">event log entries</text>
+  <rect class="box" x="595" y="205" width="210" height="160"/>
+  <text class="t" x="700" y="279">Dump manager</text>
+  <text class="s" x="700" y="297">dump entries per class</text>
+
+  <!-- Consumers -->
+  <rect class="grp" x="860" y="10" width="240" height="510" fill="#7c3aed" fill-opacity="0.12" stroke="#7c3aed"/>
+  <text class="gl" fill="#8b5cf6" x="872" y="28">Consumers</text>
+  <rect class="box" x="875" y="35" width="210" height="50"/>
+  <text class="t" x="980" y="56">IPMI</text>
+  <text class="s" x="980" y="73">SEL view</text>
+  <rect class="box" x="875" y="115" width="210" height="50"/>
+  <text class="t" x="980" y="136">Redfish EventService</text>
+  <text class="s" x="980" y="153">push and SSE events</text>
+  <rect class="box" x="875" y="225" width="210" height="50"/>
+  <text class="t" x="980" y="246">Redfish LogService</text>
+  <text class="s" x="980" y="263">log and dump collections</text>
+  <rect class="box" x="875" y="455" width="210" height="50"/>
+  <text class="t" x="980" y="476">Remote syslog</text>
+  <text class="s" x="980" y="493">off-BMC collector</text>
+
+  <!-- Producers to collectors and recorders -->
+  <path class="ln" d="M245,100 H595"/>
+  <text class="lbl" x="260" y="93">structured event (lg2::commit)</text>
+  <path class="ln" d="M245,230 H315"/>
+  <path class="ln" d="M245,290 H315"/>
+  <path class="ln" d="M245,350 H315"/>
+  <path class="ln" d="M245,480 H875"/>
+  <text class="lbl" x="320" y="473">forward</text>
+
+  <!-- Collectors to dump manager -->
+  <path class="ln" d="M525,230 H595"/>
+  <text class="lbl" x="420" y="196" text-anchor="middle">each requests a dump</text>
+  <path class="ln" d="M525,290 H595"/>
+  <path class="ln" d="M525,350 H595"/>
+  <path class="ln" d="M640,365 V430 H525"/>
+  <text class="lbl" x="648" y="395">invokes</text>
+
+  <!-- Log manager to dump manager -->
+  <path class="ln" d="M700,160 V205"/>
+  <text class="lbl" x="708" y="187">error-log watcher</text>
+
+  <!-- Recorders to consumers -->
+  <path class="ln" d="M805,60 H875"/>
+  <path class="ln" d="M805,140 H875"/>
+  <path class="ln" d="M805,152 H840 V240 H875"/>
+  <path class="ln" d="M805,260 H875"/>
+</svg>

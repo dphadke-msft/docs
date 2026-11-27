@@ -22,18 +22,21 @@ Related pages: [Models: frontier and open-weight evaluation](models.md).
   - [4.2 Attention](#42-attention)
   - [4.3 The transformer block](#43-the-transformer-block)
   - [4.4 Parameters, FLOPs and model families](#44-parameters-flops-and-model-families)
+  - [4.5 Beyond dense attention: state-space models, hybrids and multimodal inputs](#45-beyond-dense-attention-state-space-models-hybrids-and-multimodal-inputs)
 - [5. Training](#5-training)
   - [5.1 The objective: cross-entropy](#51-the-objective-cross-entropy)
   - [5.2 Backpropagation and optimization](#52-backpropagation-and-optimization)
   - [5.3 Memory footprint of training](#53-memory-footprint-of-training)
   - [5.4 Scaling laws and compute-optimal training](#54-scaling-laws-and-compute-optimal-training)
   - [5.5 The training pipeline](#55-the-training-pipeline)
+  - [5.6 Synthetic data and distillation](#56-synthetic-data-and-distillation)
 - [6. Inference](#6-inference)
   - [6.1 Prefill and decode](#61-prefill-and-decode)
   - [6.2 The KV cache](#62-the-kv-cache)
   - [6.3 Batching and arithmetic intensity](#63-batching-and-arithmetic-intensity)
   - [6.4 Sampling and decoding strategies](#64-sampling-and-decoding-strategies)
   - [6.5 Making inference cheaper](#65-making-inference-cheaper)
+  - [6.6 Faster decoding, disaggregated serving and structured output](#66-faster-decoding-disaggregated-serving-and-structured-output)
 - [7. Numerical precision](#7-numerical-precision)
 - [8. Hardware: GPUs, TPUs and the memory wall](#8-hardware-gpus-tpus-and-the-memory-wall)
   - [8.1 Why AI needs accelerators](#81-why-ai-needs-accelerators)
@@ -66,8 +69,12 @@ Related pages: [Models: frontier and open-weight evaluation](models.md).
   - [12.4 Inference-time determinants: decoding, precision and the serving system](#124-inference-time-determinants-decoding-precision-and-the-serving-system)
   - [12.5 Degradation modes](#125-degradation-modes)
   - [12.6 Measuring and controlling quality](#126-measuring-and-controlling-quality)
-- [13. Implications for platform and firmware engineering](#13-implications-for-platform-and-firmware-engineering)
-- [14. Conclusion](#14-conclusion)
+- [13. Reasoning models and test-time compute](#13-reasoning-models-and-test-time-compute)
+- [14. Agents, tools and context engineering](#14-agents-tools-and-context-engineering)
+- [15. Safety, security and alignment](#15-safety-security-and-alignment)
+- [16. Cost and energy per token](#16-cost-and-energy-per-token)
+- [17. Implications for platform and firmware engineering](#17-implications-for-platform-and-firmware-engineering)
+- [18. Conclusion](#18-conclusion)
 - [Appendix A. Worked examples](#appendix-a-worked-examples)
 - [Appendix B. Glossary](#appendix-b-glossary)
 - [Appendix C. Evaluation of frontier and open-weight models](models.md)
@@ -80,7 +87,7 @@ This page explains the fundamentals of modern AI from the bottom up, with enough
 
 In brief, a large language model (LLM) is a differentiable function that maps a sequence of tokens to a probability distribution over the next token. Training fits that function by gradient descent at about 6 FLOPs per parameter per token: a 70B model trained on 15 trillion tokens needs ≈ 6.3 × 10²⁴ FLOPs, or 22–23 days on 8,192 H100 GPUs at 40% utilization. Inference splits into compute-bound prefill and memory-bandwidth-bound decode. Because arithmetic has outgrown memory and interconnect bandwidth, performance is now governed by data movement, power, and cooling, and systems scale both up (larger NVLink or ICI domains) and out (RDMA networks with data, tensor, pipeline, and expert parallelism). Finally, output quality is a property of the whole chain, from training data and prompt format to decoding, quantization, and serving, so choosing and evaluating a model is an engineering decision in its own right.
 
-Section [2](#2-a-short-chronicle-of-ai) traces the history of the field. Sections [3](#3-tokens-turning-language-into-numbers) to [6](#6-inference) cover the mathematical and algorithmic core: tokens, models, training, and inference. Section [7](#7-numerical-precision) covers numerical precision, sections [8](#8-hardware-gpus-tpus-and-the-memory-wall) and [9](#9-performance-analysis) cover hardware and performance analysis, and section [10](#10-scaling-vertical-versus-horizontal) covers vertical and horizontal scaling. Sections [11](#11-open-weight-versus-closed-models) and [12](#12-what-model-performance-and-correctness-depend-on) cover model choice and model quality, because platform teams increasingly host, attest, and serve models, and many quality failures trace back to the platform. Section [13](#13-implications-for-platform-and-firmware-engineering) turns the findings into actions for platform and firmware engineers, and section [14](#14-conclusion) concludes. [Appendix C](models.md) evaluates current frontier and open-weight models.
+Section [2](#2-a-short-chronicle-of-ai) traces the history of the field. Sections [3](#3-tokens-turning-language-into-numbers) to [6](#6-inference) cover the mathematical and algorithmic core: tokens, models, training, and inference. Section [7](#7-numerical-precision) covers numerical precision, sections [8](#8-hardware-gpus-tpus-and-the-memory-wall) and [9](#9-performance-analysis) cover hardware and performance analysis, and section [10](#10-scaling-vertical-versus-horizontal) covers vertical and horizontal scaling. Sections [11](#11-open-weight-versus-closed-models) and [12](#12-what-model-performance-and-correctness-depend-on) cover model choice and model quality, because platform teams increasingly host, attest, and serve models, and many quality failures trace back to the platform. Sections [13](#13-reasoning-models-and-test-time-compute) to [16](#16-cost-and-energy-per-token) cover reasoning models, agents and tools, safety and security, and cost and energy per token. Section [17](#17-implications-for-platform-and-firmware-engineering) turns the findings into actions for platform and firmware engineers, and section [18](#18-conclusion) concludes. [Appendix C](models.md) evaluates current frontier and open-weight models.
 
 Unless stated otherwise, hardware figures are vendor-published peak numbers. Peak numbers are upper bounds; delivered performance is usually 30% to 60% of peak for well-tuned training and can be far lower for latency-bound inference. All worked examples in this page are illustrative calculations, not measurements. Product, model, and benchmark facts are stated as of November 2026 and will date quickly.
 
@@ -198,6 +205,14 @@ For a dense decoder-only model with `N` non-embedding parameters, a forward pass
 
 Beyond text, the same blocks process images (vision transformers split an image into patches that act as tokens), audio, and video. Diffusion models, used for image and video generation, learn to reverse a gradual noising process, and increasingly use transformer backbones as well.
 
+### 4.5 Beyond dense attention: state-space models, hybrids and multimodal inputs
+
+Attention keeps a key/value (KV) cache that grows with context length (section [6.2](#62-the-kv-cache)). *State-space models* (SSMs) take a different route: they carry a fixed-size recurrent state that is updated once per token, so memory per sequence does not grow with context. Mamba (Gu and Dao, 2023) [44] makes the state update input-dependent so the model can choose what to keep or forget, and its authors report about 5× higher generation throughput than similarly sized Transformers. Mamba-2 (Dao and Gu, 2024) [45] shows that SSMs and attention are closely related ("state-space duality") and reports a 2–8× faster core layer. *Linear attention* (Katharopoulos et al., 2020) [46] reaches linear instead of quadratic cost in sequence length with kernel feature maps, but it is not equivalent to softmax attention.
+
+In practice most production designs are *hybrids*. Jamba (Lieber et al., 2024) [47] interleaves Transformer and Mamba layers and adds mixture-of-experts in some layers; the authors report support for contexts up to 256K tokens on a single 80 GB GPU. Because attention layers remain, a hybrid still needs their KV cache, so its memory saving depends on the layer mix. For platform sizing, compare weights, recurrent state, residual KV cache, batch size, context length, and quality, not architecture names, and measure on the target hardware.
+
+*Multimodal* models add non-text inputs. A common design connects a pretrained vision encoder to the language model through a projection layer and instruction-tunes the combination (LLaVA, Liu et al., 2023) [48], so images become extra tokens and the encoder adds compute before prefill. Image generation is a separate design choice: latent diffusion (Rombach et al., 2022) [49] repeatedly denoises a compressed image representation, while autoregressive image models predict image tokens one at a time like text. Diffusion has sequential denoising steps and autoregressive generation has sequential token dependencies; neither is faster or smaller in general.
+
 ## 5. Training
 
 ### 5.1 The objective: cross-entropy
@@ -256,6 +271,14 @@ A modern LLM goes through several stages:
 
 Parameter-efficient methods such as LoRA, which train small low-rank adapter matrices instead of the full weights, make domain adaptation affordable on a single node.
 
+### 5.6 Synthetic data and distillation
+
+*Synthetic data* is training data generated by a model instead of collected from people or the web. It is used to fill gaps (code, mathematics, rare languages), to build instruction and reasoning examples at scale, and to raise average quality. *Distillation* trains a smaller student from a larger teacher's outputs or probabilities. The two overlap, but they are not the same: synthetic data does not require a teacher-student relationship, and distillation can use real inputs.
+
+Two published examples show the range. Microsoft's Phi-1 (Gunasekar et al., 2023) [50] is a 1.3B-parameter code model trained on 6B tokens of filtered web data plus 1B tokens of GPT-3.5-generated textbook-style text and exercises, and its authors report 50.6% pass@1 on HumanEval. DeepSeek (2025) [51] generated reasoning data with DeepSeek-R1 and fine-tuned smaller Qwen and Llama models, releasing six dense checkpoints from 1.5B to 70B parameters; the 32B Qwen student scored 72.6% on AIME 2024 in its authors' evaluation. These are results for specific setups, not evidence that synthetic data helps every task.
+
+For infrastructure, a distilled student changes the serving problem (less weight memory, fewer GPUs per replica), while generating, filtering, and verifying teacher data adds training-pipeline work. A student's benchmark score does not establish its accuracy, license suitability, or safety on a specific workload, so it needs the evaluation in section [12.6](#126-measuring-and-controlling-quality).
+
 ## 6. Inference
 
 ### 6.1 Prefill and decode
@@ -296,6 +319,16 @@ The model outputs a distribution; a sampler chooses the token. *Greedy decoding*
 | Mixture of experts | Activates a fraction of parameters per token | Fewer FLOPs per token |
 
 Reasoning and agentic workloads change the economics further. A model that "thinks" for thousands of tokens before answering, or that runs many tool-calling steps, multiplies decode work per user request. This is why the industry's emphasis has moved toward decode throughput, long-context efficiency, and KV-cache capacity.
+
+### 6.6 Faster decoding, disaggregated serving and structured output
+
+Decode is memory-bound (section [6.1](#61-prefill-and-decode)), so two techniques attack it directly.
+
+*Speculative decoding* uses a small draft model to propose several tokens and the large model to verify them in one forward pass, accepting the longest correct prefix. With the right acceptance rule the output distribution is unchanged. Leviathan et al. (2023) [52] report 2–3× acceleration on T5-XXL, and EAGLE (Li et al., 2024) [53] reports 2.7–3.5× lower latency for LLaMA2-Chat 70B; Medusa (Cai et al., 2024) [54] instead adds extra prediction heads to the model itself. Gains depend on the acceptance rate, batch size, and hardware: at large batch sizes the accelerator is no longer idle during decode and the benefit shrinks.
+
+*Prefill/decode disaggregation* runs the compute-bound prefill phase and the bandwidth-bound decode phase on separate pools of accelerators, so each pool can use its own parallelism and be sized for its own latency target. DistServe (Zhong et al., 2024) [55] reports higher goodput under per-phase latency objectives, and Mooncake (Qin et al., 2024) [56] builds a KV-cache-centric scheduler and storage layer around the same split. The cost is moving the KV cache between pools, which makes the scale-up and scale-out network (section [10](#10-scaling-vertical-versus-horizontal)) part of the serving design. The vLLM documentation marks its disaggregated-prefill feature as experimental and states that it does not improve throughput by itself [57]; its stated purpose is tuning time to first token and inter-token latency separately.
+
+*Structured (constrained) decoding* masks the next-token choices at each step so that the output must match a JSON Schema, regular expression, choice list, or grammar. It makes tool calls and machine-readable output parse reliably (section [14](#14-agents-tools-and-context-engineering)). Valid structure does not prove that the content is correct or that the action is authorized.
 
 ## 7. Numerical precision
 
@@ -543,7 +576,7 @@ Quantization (section [7](#7-numerical-precision)) reduces memory and bandwidth 
 
 Even at temperature zero, served models are often not reproducible. Floating-point addition is not associative, and high-performance kernels choose different reduction orders depending on batch size, which in turn depends on server load. He and colleagues at Thinking Machines Lab (2025) showed that 1,000 temperature-zero completions of the same prompt on Qwen3-235B-A22B produced 80 distinct outputs, diverging around the 103rd token; with batch-invariant RMSNorm, matrix-multiplication, and attention kernels, all 1,000 were identical. Determinism has a price: in their Qwen3-8B test the deterministic path took 42 seconds against 26 seconds for default vLLM, about 1.6× slower. A deterministic mode is worth that cost for testing, auditing, and regression detection, and usually not for production throughput.
 
-At fleet scale, hardware faults join the list. Silent data corruption in an accelerator or its HBM produces wrong numbers with no error signal; in training it can corrupt a checkpoint, and in inference it produces occasional, irreproducible wrong output. This ties model correctness directly to the reliability, availability, and serviceability (RAS) features discussed in sections [9.4](#94-power-cooling-and-reliability) and [13](#13-implications-for-platform-and-firmware-engineering).
+At fleet scale, hardware faults join the list. Silent data corruption in an accelerator or its HBM produces wrong numbers with no error signal; in training it can corrupt a checkpoint, and in inference it produces occasional, irreproducible wrong output. This ties model correctness directly to the reliability, availability, and serviceability (RAS) features discussed in sections [9.4](#94-power-cooling-and-reliability) and [17](#17-implications-for-platform-and-firmware-engineering).
 
 ### 12.5 Degradation modes
 
@@ -583,7 +616,57 @@ Because quality depends on the whole chain, it has to be measured on the deploye
 
 - Monitor production for drift in input statistics, refusal rates, output length, and user corrections, and sample outputs for human review.
 
-## 13. Implications for platform and firmware engineering
+## 13. Reasoning models and test-time compute
+
+Classic scaling spends compute at training time. *Reasoning models* also spend it at inference time: before the visible answer they generate a long chain of intermediate tokens (a "chain of thought") in which they plan, try approaches, check results, and backtrack. OpenAI described its o1 models [59] as trained to spend more time thinking before answering, and reported large gains on competition mathematics (83% on a qualifying exam for the International Mathematical Olympiad for a later model update, against 13% for GPT-4o). DeepSeek-R1-Zero showed that reinforcement learning with verifiable rewards, with no supervised fine-tuning first, is enough to elicit this behavior (section [5.5](#55-the-training-pipeline)); the full DeepSeek-R1 added cold-start data and multistage training and reported 79.8% pass@1 on AIME 2024.
+
+Snell et al. (2024) [58] studied how to spend a fixed inference budget, using verifier-guided search and adaptive revision. Their compute-optimal allocation improved efficiency by more than 4× over a best-of-N baseline, and the best strategy depended on problem difficulty: easy prompts gain little from extra thinking, hard ones gain more. This is a second scaling axis: quality rises with thinking tokens as well as with parameters and training tokens.
+
+The platform consequence is that cost moves into decode. Hidden reasoning tokens are billed as output tokens [69], they occupy the KV cache while they are generated, and they lengthen the time to the final answer even when that answer is short. A request that previously produced a few hundred tokens can now produce many thousands, so the memory-bandwidth limits of section [6.1](#61-prefill-and-decode) and the capacity limits of section [6.2](#62-the-kv-cache) bind earlier. Vendors expose controls for this, such as a thinking-token budget or an effort level, and the names and semantics differ by model. Measure actual token usage and completion quality for the workload rather than assuming a fixed multiplier. Reasoning also does not remove the failure modes of section [12.5](#125-degradation-modes): a long chain can be fluent and still wrong, and a verifier or test is still the dependable check.
+
+## 14. Agents, tools and context engineering
+
+An *agent* is a language model run in a loop with tools. The model emits a structured request to call a tool, the host executes it, and the result is added to the context for the next model step, until the model produces a final answer or a limit is reached. Each step is one inference call, so the cost of an agent task is the sum of many prefill and decode passes over a growing context.
+
+*Tool calling* (function calling) is the interface: the host describes each tool with a name, a description, and a JSON Schema for its parameters, and the model returns a call that matches it, often with structured decoding (section [6.6](#66-faster-decoding-disaggregated-serving-and-structured-output)). The *Model Context Protocol* (MCP) standardizes how hosts connect to tool providers. In the 2026-07-28 revision of the specification, hosts, clients, and servers exchange JSON-RPC 2.0 messages [60], and a server can offer *tools* (functions, discovered with `tools/list` and invoked with `tools/call`), *resources* (data and context), and *prompts* (templates). The standard transports are newline-delimited JSON-RPC over a subprocess's standard input and output (stdio), and Streamable HTTP. MCP revisions differ, for example in whether a session is initialized first, so check the revision a given client and server implement.
+
+*Context engineering* is the practice of choosing what goes into the context at each step: instructions, tool definitions, retrieved data, and conversation history (Anthropic, 2025) [61]. Everything in the context costs prefill compute and KV-cache memory and competes for attention (section [12.3](#123-input-time-determinants-prompt-and-context)), so the goal is the smallest set of tokens that makes the next step correct. Common techniques are summarizing or trimming old turns, loading tool definitions on demand, storing notes outside the context as *memory* and reading them back, and returning compact tool results instead of raw output.
+
+*Retrieval-augmented generation* (RAG; Lewis et al., 2020) [62] fetches relevant passages from an external index instead of placing a whole corpus in every prompt. Long contexts reduce the need for retrieval, but they are not a substitute for it: the "lost in the middle" study (Liu et al., 2024) [23] found position-dependent degradation on the models it tested, and a longer context costs more per request. Evaluate retrieval recall, placement, latency, and provenance for the actual task.
+
+Agents also widen the failure and attack surface. Every tool result is untrusted input, and every tool is an action the model can take, which is why section [15](#15-safety-security-and-alignment) treats permissions as a platform concern. Errors compound across steps (section [12.5](#125-degradation-modes)), so long workflows need checkpoints, verification steps, and limits on steps and spend.
+
+## 15. Safety, security and alignment
+
+*Alignment* methods shape what a model tries to do. Reinforcement learning from human feedback (RLHF; section [5.5](#55-the-training-pipeline)) trains on human rankings of outputs (Ouyang et al., 2022) [65]. Constitutional AI (Bai et al., 2022) [66] instead has the model critique and revise its own outputs against written principles, then trains on AI-generated preferences. Neither method makes a model immune to misuse or manipulation, so deployments add defenses around the model.
+
+Two attack classes matter most. A *jailbreak* tries to get a model to ignore its safety behavior. *Prompt injection* tries to redirect the application: in *direct* injection the attacker writes the prompt, and in *indirect* injection the instructions arrive inside content the model reads, such as a web page, a document, an email, or a tool result. The OWASP Top 10 for LLM Applications (2025) lists prompt injection as LLM01 [63] and excessive agency (a model given too much functionality, permission, or autonomy) [64] as LLM06. A model cannot reliably tell instructions from data in its own context, so injection is a property of the architecture, not a bug that a better prompt fixes.
+
+The dependable controls therefore sit outside the model:
+
+- **Least privilege.** Give each agent and tool only the identities, scopes, and data it needs, and prefer read-only tools.
+- **Enforce in code.** Validate tool arguments and outputs against schemas, and authorize actions in the host, not by asking the model.
+- **Isolate untrusted content.** Keep retrieved and tool-provided text separate from instructions, and do not let it trigger sensitive actions unaided.
+- **Human approval** for consequential or irreversible operations such as writes, deletions, payments, and firmware or configuration changes.
+- **Logging and rate limits** so that unexpected behavior is detected and bounded.
+
+MCP's own security guidance says tool descriptions from servers that are not trusted must be treated with caution and calls for explicit user consent controls. Guardrail models and content filters help detect problems, but they are probabilistic and should not be the only barrier. For platform teams this connects to section [11.4](#114-security-and-supply-chain-of-model-weights) (the model as a supply-chain artifact) and section [17](#17-implications-for-platform-and-firmware-engineering) (attestation and signed, measured components).
+
+## 16. Cost and energy per token
+
+Cost and energy are the same engineering problem seen from two sides: both come from FLOPs, bytes moved, and idle hardware. Published estimates vary widely because their boundaries and assumptions differ, so compare them only with those in view.
+
+| **Source** | **Estimate** | **What it covers** |
+|----|----|----|
+| Epoch AI (2025) [67] | ≈ 0.3 Wh for a typical GPT-4o text query | A calculation, not a measurement, based on assumed output length, active parameter count, hardware, and utilization |
+| Google (2025) [68] | 0.24 Wh median Gemini Apps text prompt | Measured from production serving, including accelerator, host, idle capacity, and data-center overhead; reported 33× lower than a year earlier |
+| Oviedo et al. (2025) [70] | ≈ 0.31 Wh median per query for frontier-scale models; ≈ 3.91 Wh in a test-time-scaling scenario with queries 15× longer | Modeled scenarios, not measurements of every reasoning model |
+
+The drivers follow from the earlier sections. Prefill is compute-bound and decode is bandwidth-bound, so energy per generated token depends heavily on batch size and utilization: an idle or lightly batched accelerator spends close to full power for little output. Long inputs, long outputs, and reasoning tokens (section [13](#13-reasoning-models-and-test-time-compute)) all multiply the work per request, and agents multiply it again across steps (section [14](#14-agents-tools-and-context-engineering)). Total cost of ownership therefore includes accelerator capacity and utilization, memory, networking, host power, cooling, idle redundancy, and amortized facility cost, not just a token price.
+
+The main levers are the ones already covered: batching and caching (section [6.3](#63-batching-and-arithmetic-intensity), [6.5](#65-making-inference-cheaper)), quantization (section [7](#7-numerical-precision)), smaller or distilled models (section [5.6](#56-synthetic-data-and-distillation)), speculative decoding and disaggregation (section [6.6](#66-faster-decoding-disaggregated-serving-and-structured-output)), and limiting reasoning effort. Validate quality and latency alongside energy for each change, and use platform telemetry (section [9.4](#94-power-cooling-and-reliability)) to measure the result on the deployed system.
+
+## 17. Implications for platform and firmware engineering
 
 The thesis in the introduction has a direct consequence for platform and firmware teams: as the rack and pod become the unit of compute, power, cooling, telemetry, security, and RAS move from supporting functions into the critical path of AI throughput and correctness. A slow or unreliable health signal from a baseboard management controller (BMC) or rack manager translates directly into lost accelerator hours. The table maps the paper's main findings to concrete platform and firmware actions.
 
@@ -600,7 +683,7 @@ The thesis in the introduction has a direct consequence for platform and firmwar
 
 Two cross-cutting points follow. First, the boundary between firmware, infrastructure software, and ML operations is blurring: a firmware change to power capping or error handling can move model throughput or correctness as much as a kernel change. Second, AI assistance for firmware work itself, such as code review, log triage, and datasheet parsing, needs the same evaluation discipline as any other deployment (section [12.6](#126-measuring-and-controlling-quality) and [Appendix C](models.md)).
 
-## 14. Conclusion
+## 18. Conclusion
 
 Modern AI rests on a short list of ideas (tokens, attention, gradient descent, and the split between prefill and decode) running on hardware whose performance is now limited by data movement, power, and cooling rather than arithmetic. Model choice and model quality are system properties, set by the whole chain from training data to the kernels and hardware that execute the model. For platform and firmware engineers, three takeaways follow.
 
@@ -654,6 +737,14 @@ Modern AI rests on a short list of ideas (tokens, attention, gradient descent, a
 | Hallucination | A fluent, confident output that is false or unsupported by the input |
 | Prompt injection | Instructions hidden in untrusted input that the model treats as commands |
 | Model collapse | Loss of distributional diversity when models are trained on model-generated data |
+| Speculative decoding | A draft model proposes tokens that the large model verifies in one pass |
+| State-space model (SSM) | A sequence model with a fixed-size recurrent state instead of a growing KV cache |
+| Distillation | Training a smaller student model from a larger teacher's outputs |
+| Test-time compute | Inference-time work, such as long reasoning chains, spent to improve an answer |
+| Agent | A model run in a loop that calls tools and feeds the results back into its context |
+| MCP | Model Context Protocol: JSON-RPC standard for connecting models' hosts to tools, resources and prompts |
+| RAG | Retrieval-augmented generation: fetching external passages into the prompt |
+| Structured decoding | Constraining output tokens to match a schema or grammar |
 | Batch invariance | Property of a kernel whose result for one request does not depend on the rest of the batch |
 
 
@@ -749,4 +840,56 @@ The model evaluation, a dated snapshot of leading closed and open-weight models 
 
 43. Microsoft Research, "Phi-4-reasoning-vision and the lessons of training a multimodal reasoning model," March 2026. <https://www.microsoft.com/en-us/research/blog/phi-4-reasoning-vision-and-the-lessons-of-training-a-multimodal-reasoning-model/>
 
-CorrelationId: 033802d3-69de-47e3-9f71-9a727b68e5b8, TimeStamp: 2026-11-27_01:00:12
+44. Gu and Dao, "Mamba: Linear-Time Sequence Modeling with Selective State Spaces," 2023. <https://arxiv.org/abs/2312.00752>
+
+45. Dao and Gu, "Transformers are SSMs: Generalized Models and Efficient Algorithms Through Structured State Space Duality," 2024. <https://arxiv.org/abs/2405.21060>
+
+46. Katharopoulos et al., "Transformers are RNNs: Fast Autoregressive Transformers with Linear Attention," 2020. <https://arxiv.org/abs/2006.16236>
+
+47. Lieber et al., "Jamba: A Hybrid Transformer-Mamba Language Model," 2024. <https://arxiv.org/abs/2403.19887>
+
+48. Liu et al., "Visual Instruction Tuning" (LLaVA), 2023. <https://arxiv.org/abs/2304.08485>
+
+49. Rombach et al., "High-Resolution Image Synthesis with Latent Diffusion Models," 2022. <https://arxiv.org/abs/2112.10752>
+
+50. Gunasekar et al., "Textbooks Are All You Need" (Phi-1), 2023. <https://arxiv.org/abs/2306.11644>
+
+51. DeepSeek-AI, "DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning," 2025. <https://arxiv.org/abs/2501.12948>
+
+52. Leviathan, Kalman, and Matias, "Fast Inference from Transformers via Speculative Decoding," 2022. <https://arxiv.org/abs/2211.17192>
+
+53. Li et al., "EAGLE: Speculative Sampling Requires Rethinking Feature Uncertainty," 2024. <https://arxiv.org/abs/2401.15077>
+
+54. Cai et al., "Medusa: Simple LLM Inference Acceleration Framework with Multiple Decoding Heads," 2024. <https://arxiv.org/abs/2401.10774>
+
+55. Zhong et al., "DistServe: Disaggregating Prefill and Decoding for Goodput-optimized Large Language Model Serving," 2024. <https://arxiv.org/abs/2401.09670>
+
+56. Qin et al., "Mooncake: A KVCache-centric Disaggregated Architecture for LLM Serving," 2024. <https://arxiv.org/abs/2407.00079>
+
+57. vLLM documentation, "Disaggregated Prefilling (experimental)." <https://docs.vllm.ai/en/latest/features/disagg_prefill.html>
+
+58. Snell et al., "Scaling LLM Test-Time Compute Optimally can be More Effective than Scaling Model Parameters," 2024. <https://arxiv.org/abs/2408.03314>
+
+59. OpenAI, "Learning to Reason with LLMs," September 2024. <https://openai.com/index/learning-to-reason-with-llms/>
+
+60. Model Context Protocol specification, revision 2026-07-28. <https://modelcontextprotocol.io/specification/2026-07-28>
+
+61. Anthropic, "Effective context engineering for AI agents," 2025. <https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents>
+
+62. Lewis et al., "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks," 2020. <https://arxiv.org/abs/2005.11401>
+
+63. OWASP, "LLM01:2025 Prompt Injection," OWASP Top 10 for LLM Applications 2025. <https://genai.owasp.org/llmrisk/llm01-prompt-injection/>
+
+64. OWASP, "LLM06:2025 Excessive Agency," OWASP Top 10 for LLM Applications 2025. <https://genai.owasp.org/llmrisk/llm062025-excessive-agency/>
+
+65. Ouyang et al., "Training language models to follow instructions with human feedback" (InstructGPT), 2022. <https://arxiv.org/abs/2203.02155>
+
+66. Bai et al., "Constitutional AI: Harmlessness from AI Feedback," 2022. <https://arxiv.org/abs/2212.08073>
+
+67. Epoch AI, "How much energy does ChatGPT use?," 2025. <https://epoch.ai/gradient-updates/how-much-energy-does-chatgpt-use>
+
+68. Elsworth et al., "Measuring the environmental impact of delivering AI at Google Scale," 2025. <https://arxiv.org/abs/2508.15734>
+
+69. OpenAI, "Reasoning models" guide (reasoning tokens are billed as output tokens). <https://platform.openai.com/docs/guides/reasoning>
+
+70. Oviedo et al., "Energy Use of AI Inference: Efficiency Pathways, and Test-Time Scaling," 2025. <https://arxiv.org/abs/2509.20241>

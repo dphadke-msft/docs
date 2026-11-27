@@ -8,7 +8,7 @@ Related pages: [DMTF specifications](DMTF-Specifications.md) · [SPDM](SPDM-Fram
 
 **Platform Level Data Model (PLDM)** defines messages and data models for platform discovery, sensors, effecters, inventory, BIOS configuration, firmware update, and device management. It separates the management protocol from the transport carrying it. On OpenBMC, PLDM commonly runs over MCTP; PLDM is neither an MCTP routing service nor a replacement for Redfish.
 
-This page explains the standards, protocol, generic OpenBMC integration, and [upstream implementation boundaries](#implementations-in-upstream-openbmc).
+This page explains the standards, protocol, generic OpenBMC integration, and [implementation boundaries](#implementations).
 
 | Layer | Responsibility | Reference |
 |:--|:--|:--|
@@ -231,7 +231,7 @@ Redfish is the client-facing management API; PLDM is a device-facing management 
 
 Requester and responder describe **individual PLDM transactions**, not separate mandatory daemons. A service can poll sensors as requester while accepting device events or FD-originated update commands as responder. Redfish subscriptions and PLDM event-receiver configuration are separate mechanisms; publishing one does not automatically configure the other.
 
-Firmware-update integration commonly uses software inventory, activation, progress, and update-provider contracts rather than a direct bmcweb call to a PLDM opcode. A particular Redfish URI, D-Bus interface, or image-upload path does not imply that every platform routes it to PLDM. See [upstream implementations](#implementations-in-upstream-openbmc) for software boundaries.
+Firmware-update integration commonly uses software inventory, activation, progress, and update-provider contracts rather than a direct bmcweb call to a PLDM opcode. A particular Redfish URI, D-Bus interface, or image-upload path does not imply that every platform routes it to PLDM. See [implementations](#implementations) for software boundaries.
 
 ## Security and Operational Boundaries
 
@@ -248,11 +248,11 @@ PLDM Base and ordinary PLDM-over-MCTP do not themselves authenticate a peer or e
 
 SPDM attestation does not automatically protect all subsequent PLDM traffic. Any secured-message transport or session binding must be explicitly implemented and qualified. Likewise, a Redfish allowlist controls management API exposure; it does not authenticate a raw PLDM sender on the device fabric.
 
-## Implementations in upstream OpenBMC
+## Implementations
 
 ### Implementation overview
 
-The upstream stack separates the portable `libpldm` protocol library from the `pldm` daemon's event-loop, D-Bus, monitoring, and update integration.
+The stack separates the portable `libpldm` protocol library from the `pldm` daemon's event-loop, D-Bus, monitoring, and update integration.
 
 **Merged-design snapshot: 2026-11-09 (UTC).** The original implementation review was 2026-10-24, with a first refresh on 2026-10-29. The daemon/library revisions and merged behavior below reflect the 2026-11-09 refresh. Active-review tables are a separate snapshot, not evidence that proposals are implemented. Source presence is not a conformance result, enabled image configuration, successful interoperability test, or hardware qualification.
 
@@ -298,7 +298,7 @@ Library package parsing does not automatically upgrade the daemon's parser: the 
 
 #### Architecture
 
-[`openbmc/pldm`](https://github.com/openbmc/pldm) integrates PLDM into the OpenBMC event loop and D-Bus model. It supports **both requester and responder roles**. The historical label "responder-first" is insufficient for current upstream: `platform-mc` and `fw-update` provide substantial requester workflows.
+[`openbmc/pldm`](https://github.com/openbmc/pldm) integrates PLDM into the OpenBMC event loop and D-Bus model. It supports **both requester and responder roles**. The historical label "responder-first" is insufficient for the current code: `platform-mc` and `fw-update` provide substantial requester workflows.
 
 | Component | Responsibility | Qualification |
 |:--|:--|:--|
@@ -309,7 +309,7 @@ Library package parsing does not automatically upgrade the daemon's parser: the 
 | `fw-update` | Firmware inventory, package processing, and UA workflows against remote FDs | Does not imply every optional downstream-update or activation mode works with every device |
 | `pldmtool` | CLI requester and message debugging | A CLI command is not proof that the daemon provides the same responder or polling behavior |
 
-The [upstream stack design](https://github.com/openbmc/docs/blob/master/designs/pldm-stack.md) separates protocol/transport mechanics from higher-level management workflows. Discovery and removal need lifecycle handling; D-Bus resources must reflect terminus availability rather than retaining stale readings indefinitely.
+The [stack design](https://github.com/openbmc/docs/blob/master/designs/pldm-stack.md) separates protocol/transport mechanics from higher-level management workflows. Discovery and removal need lifecycle handling; D-Bus resources must reflect terminus availability rather than retaining stale readings indefinitely.
 
 #### Transport and build selection
 
@@ -319,7 +319,7 @@ Other options control responders, utilities, systemd integration, timing, record
 
 #### Coverage must be role-specific
 
-| Capability | Evidence in current upstream | What still needs checking |
+| Capability | Evidence in current code | What still needs checking |
 |:--|:--|:--|
 | Base discovery | Daemon/requester infrastructure plus library codecs | TID assignment, selected type versions, advertised commands, removal/restart behavior |
 | Platform management | `platform-mc`, responder handlers, and Type 2 codecs | Exact numeric/state/composite PDRs, event polling, thresholds, units, and alert publication |
@@ -347,7 +347,7 @@ These changes are in the refreshed `master` baseline, so they are not outstandin
 | Requester cancellation | [96364](https://gerrit.openbmc.org/c/openbmc/pldm/+/96364) (merged 2026-10-30) makes `unregisterRequest` erase from the endpoint queue it searched, instead of a copy; erasing with an iterator from the copy could crash the daemon when a queued request was cancelled. A unit test checks that the following request is preserved. | This fixes a crash path only. Completing queued and active requests on endpoint cancellation and dropping stale discovery work remain open in [95349](https://gerrit.openbmc.org/c/openbmc/pldm/+/95349) and [95350](https://gerrit.openbmc.org/c/openbmc/pldm/+/95350). |
 | Activation diagnostics | [96235](https://gerrit.openbmc.org/c/openbmc/pldm/+/96235) adds `pldmtool` strings for self-contained activation failures. | The matching library decoder change [96234](https://gerrit.openbmc.org/c/openbmc/libpldm/+/96234) is still open; CLI labels alone do not deliver end-to-end support. |
 
-## Active Upstream Review Inventory
+## Review Inventory
 
 **Snapshot: 2026-11-09 (UTC).** OpenBMC uses Gerrit, not GitHub mirror PRs, as its review queue. The complete project queues contain **226 open `pldm` changes** (51 marked WIP) and **85 open `libpldm` changes** (20 marked WIP). Since the 2026-10-29 snapshot of 217 and 79: in `pldm`, 96364 merged, 92175, 96185 and 96199 were abandoned, 12 changes were added, and 92352 and 93850 were marked WIP; in `libpldm`, 96571 merged (plus two documentation changes), and six changes were added (96533, 96556, 96557, 96572, 96657, 96693). The expandable tables include older still-open proposals as well as new work; age, `NEW` status, or a non-WIP flag does not imply approval, applicability, or merge readiness. Subjects and the *Gap addressed* column summarize each change's commit message: proposed intent, not verified behavior. Merged changes are incorporated into the design sections above; closed/abandoned changes are not active implementation work.
 
@@ -364,7 +364,7 @@ These changes are in the refreshed `master` baseline, so they are not outstandin
 
 ### Complete OpenBMC Gerrit queues
 
-Subjects are summarized; vendor-specific OEM labels are generalized where appropriate. Change links identify the original upstream proposals.
+Subjects are summarized; vendor-specific OEM labels are generalized where appropriate. Change links identify the original proposals.
 
 <details>
 <summary>All 226 open openbmc/pldm changes, including WIP (2026-11-09 snapshot)</summary>

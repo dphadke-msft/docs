@@ -8,7 +8,7 @@ Related pages: [DMTF Specifications](DMTF-Specifications.md) · [SPDM](SPDM-Fram
 
 A BMC records two kinds of diagnostic evidence. **Event logs** are small, structured records — a message identifier, severity, timestamp and arguments — that describe a condition at the moment it happened. **Dumps** are opaque archives — process cores, kernel panic records, journal snapshots, host crash data — collected on demand or after a failure so that the condition can be analyzed later. Both have to survive daemon restarts and limited flash, both are exposed to management clients through Redfish `LogService` resources, and both can trigger EventService notifications.
 
-This page describes the shared model: who produces logs and dumps, how they are represented on D-Bus, how their lifecycle, capacity and offload are bounded, and how they surface over Redfish and IPMI. The OpenBMC daemons that implement the model are described in [Implementations in upstream OpenBMC](#implementations-in-upstream-openbmc).
+This page describes the shared model: who produces logs and dumps, how they are represented on D-Bus, how their lifecycle, capacity and offload are bounded, and how they surface over Redfish and IPMI. The OpenBMC daemons that implement the model are described in [Implementations](#implementations).
 
 ## Standards and scope
 
@@ -109,7 +109,7 @@ busctl get-property xyz.openbmc_project.Dump.Manager \
 | `Common.Error.InvalidArgument` | Unknown or malformed `CreateParameters` | `InternalError` |
 | `File.Error.Open` / `File.Error.Write` | Archive or persisted entry cannot be read or written | `InternalError` |
 
-Upstream marks a BMC dump complete only when its archive is written; a collection that exits without an archive leaves the entry `InProgress`.
+phosphor-debug-collector marks a BMC dump complete only when its archive is written; a collection that exits without an archive leaves the entry `InProgress`.
 
 ## Relationship to OpenBMC
 
@@ -125,13 +125,13 @@ OpenBMC implements the recorders as two daemons — `phosphor-logging` (`xyz.ope
 | Legacy exposure | IPMI SEL |
 | Off-BMC forwarding | rsyslog remote server configured through `phosphor-rsyslog-config` |
 
-## Implementations in upstream OpenBMC
+## Implementations
 
 ### Overview
 
 This page describes how event logging and dump collection are implemented in OpenBMC. It is an architecture guide, not a complete feature inventory, conformance claim or security audit. The shared model is described above. The implementation inventory was last updated on 2026-11-14.
 
-Upstream references: phosphor-logging `508a09f`, phosphor-debug-collector `5b251e0`, phosphor-sel-logger `4f43654`, bmcweb `24a9dcf13`, phosphor-dbus-interfaces `65074b3c`.
+Source references: phosphor-logging `508a09f`, phosphor-debug-collector `5b251e0`, phosphor-sel-logger `4f43654`, bmcweb `24a9dcf13`, phosphor-dbus-interfaces `65074b3c`.
 
 | Component | Responsibility |
 |:--|:--|
@@ -223,7 +223,7 @@ Events named in the `event-filter` JSON are dropped before either path. `lg2::re
 | `faultlog::Manager` | `/xyz/openbmc_project/dump/faultlog` | `Dump.Create` |
 | `system::Manager`, `resource::Manager` | `/xyz/openbmc_project/dump/system`, `/resource` | `Dump.Create`; provided by an optional dump extension |
 
-The default extension (`dump-extensions/default`) registers no extra managers. The upstream FaultLog manager ignores its parameters and writes a placeholder file per entry under `FAULTLOG_DUMP_PATH`.
+The default extension (`dump-extensions/default`) registers no extra managers. The FaultLog manager ignores its parameters and writes a placeholder file per entry under `FAULTLOG_DUMP_PATH`.
 
 #### BMC dump flow
 
@@ -232,7 +232,7 @@ The default extension (`dump-extensions/default`) registers no extra managers. T
 3. The child-exit callback only clears the in-progress flag.
 4. An inotify watch on the dump directory sees `IN_CLOSE_WRITE` for the archive; `createEntry` parses the file name (id, timestamp, size) and sets `Completed`.
 
-Upstream never sets `Failed`: if `dreport` exits without an archive, the entry stays `InProgress`.
+phosphor-debug-collector never sets `Failed`: if `dreport` exits without an archive, the entry stays `InProgress`.
 
 #### Watchers
 
@@ -279,7 +279,7 @@ The core and ramoops monitors find the BMC dump manager through the object mappe
 
 #### Routes
 
-Upstream registers templated routes under both resource trees:
+bmcweb registers templated routes under both resource trees:
 
 | Tree | Log services |
 |:--|:--|
@@ -314,7 +314,7 @@ With `redfish-dbus-log`, a `DbusEventLogMonitor` matches `InterfacesAdded` under
 | Delete entry; Manager `ClearLog` and `CollectDiagnosticData` | `ConfigureManager` |
 | Systems dump `ClearLog` and `CollectDiagnosticData` | `ConfigureComponents` |
 
-| Option | Upstream default |
+| Option | Default |
 |:--|:--|
 | `redfish-bmc-journal` | enabled |
 | `redfish-dump-log` | enabled |
@@ -324,7 +324,7 @@ With `redfish-dbus-log`, a `DbusEventLogMonitor` matches `InterfacesAdded` under
 | `redfish-cpu-log` | disabled |
 | `redfish-eventlog-location` | `systems` |
 
-## Upstream changes in flight
+## Changes in flight
 
 The 2026-11 snapshot lists **42 open Gerrit changes**: 17 for phosphor-logging and 25 for phosphor-debug-collector. Check review status before depending on any of them.
 
@@ -375,11 +375,11 @@ The 2026-11 snapshot lists **42 open Gerrit changes**: 17 for phosphor-logging a
 
 </details>
 
-bmcweb's `experimental-redfish-dbus-log-subscription` option marks D-Bus log subscription as still in progress upstream.
+bmcweb's `experimental-redfish-dbus-log-subscription` option marks D-Bus log subscription as still in progress.
 
 ## Feature availability
 
-| Feature | Upstream |
+| Feature | Status |
 |:--|:--|
 | `lg2::commit` to D-Bus and journal | Yes |
 | BMC dump on request, core file and kernel crash | Yes |
@@ -401,7 +401,7 @@ bmcweb's `experimental-redfish-dbus-log-subscription` option marks D-Bus log sub
 | phosphor-debug-collector | `debug_inif_test` only |
 | bmcweb | `dbus_log_watcher_test`, `event_log_test` |
 
-Upstream phosphor-debug-collector has no unit tests for its managers, watchers or `dreport`; several in-flight changes add them. Integration tests should cover:
+phosphor-debug-collector has no unit tests for its managers, watchers or `dreport`; several in-flight changes add them. Integration tests should cover:
 
 | Area | Examples |
 |:--|:--|

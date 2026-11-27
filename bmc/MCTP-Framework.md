@@ -8,7 +8,7 @@ Related pages: [DMTF specifications](DMTF-Specifications.md) · [SPDM](SPDM-Fram
 
 The Management Component Transport Protocol (MCTP, DMTF DSP0236) is a transport-independent message protocol between management controllers and managed devices inside a platform. It defines the packet format, logical endpoint addressing (EIDs), fragmentation, routing and bridging, and a small control-message set. Transport binding specifications define how MCTP packets are framed and physically addressed on each medium (SMBus/I2C, I3C, PCIe VDM, USB, serial, KCS, MMBI, PCC). PLDM, SPDM, NVMe-MI, NC-SI, CXL and vendor-defined messages are MCTP *message types* carried on top.
 
-This page covers MCTP standards and protocol behavior, followed by upstream OpenBMC implementations, Linux kernel internals and public upstream proposals.
+This page covers MCTP standards and protocol behavior, followed by OpenBMC implementations, Linux kernel internals and open proposals.
 
 | Layer | Responsibility | Reference |
 |:--|:--|:--|
@@ -17,7 +17,7 @@ This page covers MCTP standards and protocol behavior, followed by upstream Open
 | MCTP control | EID assignment, version and capability discovery, routing-table distribution, recovery | DSP0236 control messages |
 | Message types | Application payloads: PLDM, SPDM, NVMe-MI, vendor-defined | DSP0239; [PLDM Framework](PLDM-Framework.md), [SPDM Framework](SPDM-Framework.md) |
 | OpenBMC transport | Kernel `AF_MCTP` sockets, per-medium network devices, netlink address and route configuration | [Kernel MCTP Framework](#linux-kernel-mctp) |
-| OpenBMC control daemon | Bus-owner or endpoint role, discovery, EID assignment, D-Bus endpoint objects | [Implementations](#implementations-in-upstream-openbmc) |
+| OpenBMC control daemon | Bus-owner or endpoint role, discovery, EID assignment, D-Bus endpoint objects | [Implementations](#implementations) |
 
 ## Standards
 
@@ -164,11 +164,11 @@ Request-to-response time, retry counts and instance-ID expiry are set by each tr
 2. When an endpoint returns, the bus owner compares the UUID with its records. A different EID for the same UUID means routes, EID-to-device mappings and upper-layer state must all be updated.
 3. Upper layers must treat an EID change or reset as the end of their state: PLDM terminus IDs and SPDM sessions must be re-established.
 4. DSP0236 1.4.0 adds Query Supported Recovery Actions and Recovery Request, which let a bus owner ask an endpoint to recover its MCTP interface.
-5. Removal of endpoints that sit behind a bridge is the least mature path in open-source bus owners; see [Active Upstream Review Inventory](#active-upstream-review-inventory).
+5. Removal of endpoints that sit behind a bridge is the least mature path in open-source bus owners; see [Review Inventory](#review-inventory).
 
 ## OpenBMC Integration
 
-Upstream OpenBMC uses the in-kernel MCTP stack. Each transport driver creates a network device (`mctpi2cN`, `mctpi3cN`, `mctpusbN`, `mctpserialN`), local EIDs and routes are configured over netlink, and applications exchange whole messages through `AF_MCTP` datagram sockets. The older userspace `libmctp` demultiplexer design remains for bindings without a kernel driver, such as ASPEED LPC. The [Linux kernel MCTP](#linux-kernel-mctp) section covers the core, UAPI and network drivers.
+OpenBMC uses the in-kernel MCTP stack. Each transport driver creates a network device (`mctpi2cN`, `mctpi3cN`, `mctpusbN`, `mctpserialN`), local EIDs and routes are configured over netlink, and applications exchange whole messages through `AF_MCTP` datagram sockets. The older userspace `libmctp` demultiplexer design remains for bindings without a kernel driver, such as ASPEED LPC. The [Linux kernel MCTP](#linux-kernel-mctp) section covers the core, UAPI and network drivers.
 
 ```mermaid
 graph TD;
@@ -225,7 +225,7 @@ mctp route add 20-29 gw 9            # Linux 6.17 or later
 | Vendor-defined messages | Types `0x7E` and `0x7F` carry arbitrary vendor command sets. Register handlers explicitly and allowlist vendor IDs and commands per endpoint. |
 | Shared physical buses | SMBus/I2C buses may be shared with non-MCTP devices and multiple masters. Mux selection and arbitration belong in the binding driver; FRU scans and other I2C users must not probe MCTP endpoints. |
 
-## Implementations in upstream OpenBMC
+## Implementations
 
 Linux `AF_MCTP` handles message transport; CodeConstruct `mctpd` handles discovery, EIDs and endpoint inventory; applications use sockets directly. `openbmc/libmctp` remains an option for bindings without a kernel driver.
 
@@ -234,7 +234,7 @@ Linux `AF_MCTP` handles message transport; CodeConstruct `mctpd` handles discove
 | Project | Reviewed branch / revision | Role |
 |:--|:--|:--|
 | [Linux kernel](https://github.com/torvalds/linux/tree/fa4ad798f6f681031775266044ba1b0cf3c670bd/net/mctp) | `master` / `fa4ad798` (v7.4-rc1) | In-kernel MCTP core, `AF_MCTP` sockets, netlink configuration and transport drivers |
-| [CodeConstruct `mctp`](https://github.com/CodeConstruct/mctp/tree/e48506b0c1a82a279f07127ed4761f2f4e77227e) | `main` / `e48506b0`; latest release v2.7 / `eca0e9a7` | `mctp` configuration tool and `mctpd` control daemon; upstream OpenBMC choice |
+| [CodeConstruct `mctp`](https://github.com/CodeConstruct/mctp/tree/e48506b0c1a82a279f07127ed4761f2f4e77227e) | `main` / `e48506b0`; latest release v2.7 / `eca0e9a7` | `mctp` configuration tool and `mctpd` control daemon; OpenBMC choice |
 | [OpenBMC `libmctp`](https://github.com/openbmc/libmctp/tree/ab58506f08dbda562fccaa66340faad9c2e96fa4) | `master` / `ab58506f` | Portable C userspace MCTP stack with ASPEED LPC, I2C and serial bindings |
 
 ### Linux kernel MCTP
@@ -293,7 +293,7 @@ The MCTP core in `net/mctp` connects the userspace socket API to the transport d
    - Fragment reassembly on ingress (combining fragmented messages)
    - Per-route and per-network configuration
 
-   MCTP routing lookup is performed in both inbound and outbound paths. Unlike IP networking, MCTP route entries are not autonomously learned by the kernel; they must be configured using netlink API from userspace by `mctpd` or the [`mctp`](#implementations-in-upstream-openbmc) tool, similar to the [`ip`](https://www.man7.org/linux/man-pages/man8/ip-route.8.html) tool.
+   MCTP routing lookup is performed in both inbound and outbound paths. Unlike IP networking, MCTP route entries are not autonomously learned by the kernel; they must be configured using netlink API from userspace by `mctpd` or the [`mctp`](#implementations) tool, similar to the [`ip`](https://www.man7.org/linux/man-pages/man8/ip-route.8.html) tool.
 
 **Transmit Flow**
 
@@ -375,7 +375,7 @@ MCTP drivers are located in `drivers/net/mctp`. Each of the drivers create a net
 - `mctp-usb.c`: MCTP over USB host implementation (since v6.15, per DMTF DSP0283).
 - `mctp-usblib.c`: MCTP-over-USB common library for host- and gadget-side drivers, adding DSP0283 1.1 packet spanning (since v7.3).
 - `mctp-pcc.c`: MCTP over ACPI Platform Communication Channel (DSP0292); submitted, not merged (v45 under review), see [below](#mctp-over-pcc).
-- There are currently no upstream drivers for PCIe VDM, MMBI or KCS, and no USB gadget-side function.
+- There are currently no mainline drivers for PCIe VDM, MMBI or KCS, and no USB gadget-side function.
 
 #### MCTP over I2C
 
@@ -585,7 +585,7 @@ The v45 commit message records these constraints:
 - The interface is exposed through `AF_MCTP`, so local userspace can send arbitrary MCTP packets. The remote controller must validate all traffic.
 - Platform vendors should give users a way to disable MCTP over PCC.
 
-**Upstream Status**
+**Mainline status**
 
 The series was first posted as [v1](https://lore.kernel.org/all/20240513173546.679061-1-admiyo@os.amperecomputing.com/) on 2024-05-13. As of the 2026-11-13 snapshot, the latest posting, [v45](https://lore.kernel.org/all/20260721175258.87600-1-admiyo@os.amperecomputing.com/) (2026-07-21), has 7 patches; the driver is [5/7](https://lore.kernel.org/all/20260721175258.87600-6-admiyo@os.amperecomputing.com/). The series covers PCC mailbox lifecycle, error reporting and channel validation as prerequisites for the MCTP driver.
 
@@ -737,9 +737,9 @@ In an `AF_MCTP` system, use it only for a binding with no kernel driver. Applica
 | BMC transport for I2C, I3C, USB or serial | Kernel `AF_MCTP` driver | New userspace bindings for media with kernel drivers |
 | Bus-owner discovery, EID assignment and endpoint inventory | CodeConstruct `mctpd` | Duplicating bus-owner discovery in each application |
 | Application send and receive | `AF_MCTP` sockets, with `mctpd` D-Bus only for discovery | Carrying payloads over D-Bus |
-| Binding without a kernel driver | Upstream the kernel driver, or `openbmc/libmctp` for an interim userspace binding | A parallel EID space hidden from `mctpd` |
+| Binding without a kernel driver | Submit the kernel driver to mainline, or `openbmc/libmctp` for an interim userspace binding | A parallel EID space hidden from `mctpd` |
 
-## Active Upstream Review Inventory
+## Review Inventory
 
 **Snapshot: 2026-11-09 (UTC).** CodeConstruct `mctp` has 7 open pull requests on GitHub. Kernel MCTP changes are reviewed on the netdev mailing list and are not tracked here, except the pending [MCTP-over-PCC driver](#mctp-over-pcc) (status as of 2026-11-13). Titles summarize proposals, not merged behavior.
 

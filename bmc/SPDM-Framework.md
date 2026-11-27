@@ -6,7 +6,7 @@ Related pages: [DMTF Specifications](DMTF-Specifications.md) · [MCTP](MCTP-Fram
 
 ## Abstract
 
-This page describes **SPDM (Security Protocol and Data Model)**: relevant DMTF specifications, version negotiation, identity and measurement flows, transcripts, sessions, transport bindings, and security considerations. It also evaluates DMTF `libspdm` and the upstream OpenBMC `spdm` daemon, distinguishing merged behavior from open proposals.
+This page describes **SPDM (Security Protocol and Data Model)**: relevant DMTF specifications, version negotiation, identity and measurement flows, transcripts, sessions, transport bindings, and security considerations. It also evaluates DMTF `libspdm` and the OpenBMC `spdm` daemon, distinguishing merged behavior from open proposals.
 
 ---
 
@@ -201,7 +201,7 @@ sequenceDiagram
 | Storage | DSP0286 | SPDM is carried through storage management commands; command payload and device-specific constraints apply. |
 | Secured MCTP | DSP0276 | Applies SPDM-established session protection to MCTP messages; follow both the core and binding requirements. |
 
-Physical transports such as SMBus/I2C, I3C, PCIe-VDM, USB, or storage links have their own addressing, MTU, fragmentation, timing, and concurrency constraints. The binding determines how SPDM messages are carried; it does not change the core attestation or endorsement semantics. For OpenBMC endpoint discovery and implementation-specific transport support, see [SPDM Implementations](#implementations-in-upstream-openbmc) and the [MCTP Framework](MCTP-Framework.md).
+Physical transports such as SMBus/I2C, I3C, PCIe-VDM, USB, or storage links have their own addressing, MTU, fragmentation, timing, and concurrency constraints. The binding determines how SPDM messages are carried; it does not change the core attestation or endorsement semantics. For OpenBMC endpoint discovery and implementation-specific transport support, see [SPDM Implementations](#implementations) and the [MCTP Framework](MCTP-Framework.md).
 
 ---
 
@@ -246,7 +246,7 @@ sequenceDiagram
     web-->>client: ComponentIntegrity JSON
 ```
 
-This is a read-only property mapping: it does not show `bmcweb` issuing SPDM wire requests. The audited `bmcweb` snapshot does not implement the `SPDMGetSignedMeasurements` Redfish action; the action behavior described above is the DMTF data-model contract, not a claim that this implementation path supports it. See [SPDM Implementations](#implementations-in-upstream-openbmc) for the OpenBMC D-Bus and `bmcweb` mapping and its current implementation status.
+This is a read-only property mapping: it does not show `bmcweb` issuing SPDM wire requests. The audited `bmcweb` snapshot does not implement the `SPDMGetSignedMeasurements` Redfish action; the action behavior described above is the DMTF data-model contract, not a claim that this implementation path supports it. See [SPDM Implementations](#implementations) for the OpenBMC D-Bus and `bmcweb` mapping and its current implementation status.
 
 See the [DMTF ComponentIntegrity schema v1.5.0](https://redfish.dmtf.org/schemas/v1/ComponentIntegrity.v1_5_0.json) and [DSP0268 Redfish Data Model Specification](https://www.dmtf.org/sites/default/files/standards/documents/DSP0268_2026.2.pdf).
 
@@ -269,13 +269,13 @@ SPDM provides protocol mechanisms; secure deployment depends on the Responder, R
 
 The SPDM core does not prevent vulnerable firmware from executing before attestation, establish endorsement freshness, certify a crypto module, or protect against silicon compromise and side channels. Systems must define boot/use gating, trust-anchor provisioning and rotation, revocation/expiry, key protection, audit, failure behavior, and update policy.
 
-Cryptographic agility, including post-quantum algorithms, must be enabled only when the protocol version, implementation, crypto backend, peer, certificate chain, and policy all support the required suite. See [SPDM Implementations](#implementations-in-upstream-openbmc) for current library/backend assessments and security-update status.
+Cryptographic agility, including post-quantum algorithms, must be enabled only when the protocol version, implementation, crypto backend, peer, certificate chain, and policy all support the required suite. See [SPDM Implementations](#implementations) for current library/backend assessments and security-update status.
 
 ---
 
-## Implementations in upstream OpenBMC
+## Implementations
 
-This section evaluates DMTF `libspdm` and the upstream OpenBMC community `spdm` daemon. It is a public-source snapshot and decision aid, not a certification, security audit, interoperability result, or product qualification.
+This section evaluates DMTF `libspdm` and the OpenBMC community `spdm` daemon. It is a public-source snapshot and decision aid, not a certification, security audit, interoperability result, or product qualification.
 
 **Inventory refreshed: 2026-11-22 (UTC).** Current source heads are DMTF `libspdm` `main` [`eb6f84a4`](https://github.com/DMTF/libspdm/commit/eb6f84a450b1c6cff21290676b40dbc797ad80e6) and OpenBMC `spdm` `main` [`29ea6cb2`](https://github.com/openbmc/spdm/commit/29ea6cb2aa09d5b6e20ff725e10f1b9f28873691). Merged changes are incorporated into the implementation descriptions below; active inventories contain only open reviews. Closed-without-merge proposals are not treated as implemented. Protocol concepts, standards, message flows, bindings, and the threat model are covered above.
 
@@ -286,7 +286,7 @@ The projects are not like-for-like artifacts: `libspdm` is a protocol library, w
 | Project | Primary role | Strengths | Main qualification |
 |---|---|---|---|
 | [DMTF `libspdm`](https://github.com/DMTF/libspdm) | C SPDM protocol library / reference implementation | Broad protocol and binding coverage, crypto backends, CI, fuzzing and tests | It is a library, not an OpenBMC daemon; integrators own transport, policy, lifecycle and platform integration. Latest stable and prerelease differ from `main`. |
-| [OpenBMC `spdm`](https://github.com/openbmc/spdm) | OpenBMC SPDM requester daemon and service integration | OpenBMC D-Bus/policy/discovery model, upstream contracts, active integration work | Significant requester and attestation features remain under review in Gerrit; do not equate open changes with merged/released behavior. |
+| [OpenBMC `spdm`](https://github.com/openbmc/spdm) | OpenBMC SPDM requester daemon and service integration | OpenBMC D-Bus/policy/discovery model, OpenBMC contracts, active integration work | Significant requester and attestation features remain under review in Gerrit; do not equate open changes with merged/released behavior. |
 
 ---
 
@@ -309,7 +309,7 @@ Public GitHub discussion must be interpreted narrowly. [libspdm issue 3258](http
 
 Treat 1.5 enablement as a capability matrix, not a version-string update. Qualify the exact library commit, responder, selected crypto backend, certificate provisioning, hybrid combination, and transport. Exercise larger certificates, signatures, evidence, chunking, memory limits, and timeout/error behavior on the target BMC.
 
-Keep raw evidence, negotiated version/algorithms, verification result, and platform appraisal policy distinct in the daemon/D-Bus/Redfish boundary. Any future profile-defined attestation API must identify the profile, preserve the exact returned evidence bytes, carry the profile-required freshness context, and report unsupported profiles or verification failures explicitly. These are integration requirements, not claims about APIs already implemented upstream.
+Keep raw evidence, negotiated version/algorithms, verification result, and platform appraisal policy distinct in the daemon/D-Bus/Redfish boundary. Any future profile-defined attestation API must identify the profile, preserve the exact returned evidence bytes, carry the profile-required freshness context, and report unsupported profiles or verification failures explicitly. These are integration requirements, not claims about APIs already merged.
 
 Use emulators/cross-tests for early interop, responder validators for their documented test scope, packet decoding for diagnosis, and target-hardware negative tests for qualification. None alone proves full protocol conformance, safe downgrade policy, or Redfish/D-Bus integration.
 
@@ -357,7 +357,7 @@ The following work has left the active inventory and is part of the development 
 
 [#4016](https://github.com/DMTF/libspdm/pull/4016) (reject oversized `CHUNK_SEND`, closed 2026-10-21), [#4283](https://github.com/DMTF/libspdm/pull/4283) (gate `get_public_key_from_der_bio`, closed 2026-11-09) and [#4214](https://github.com/DMTF/libspdm/pull/4214) (reject duplicate `smdataid`, closed 2026-11-11) were **closed without merge**. They are removed from the active list, but their proposals are not recorded as delivered functionality.
 
-#### Pending upstream DMTF pull requests
+#### Pending DMTF pull requests
 
 Snapshot **2026-11-22**: **20 open [pull requests](https://github.com/DMTF/libspdm/pulls)**, including two drafts. All are represented below. Since the 2026-11-09 snapshot, eight entries merged (#4253, #4259, #4261, #4262, #4280, #4290, #4298, #4300; see above), two closed without merge (#4214, #4283), and three new entries were added (#4320, #4343, #4345). #3808 is no longer a draft. Other merges in the interval are CI, Coverity, test, and documentation changes. Descriptions summarize proposed intent, not verified or released behavior.
 
@@ -376,7 +376,7 @@ Snapshot **2026-11-22**: **20 open [pull requests](https://github.com/DMTF/libsp
 
 **Implication:** the open work is mostly hardening plus SPDM 1.3/1.4 slot/bank management. Anything depending on slot management or the changed cert-chain HAL should be treated as unavailable in a stable release until merged and released. Re-check the list before pinning a version.
 
-**Assessment:** `libspdm` is a DMTF-maintained protocol-library option; this is not a finding that it is automatically the best system architecture or a drop-in common foundation. It does not by itself provide an OpenBMC service, D-Bus contract, endpoint discovery, durable policy, Redfish resources, device endorsement database, or systemd packaging. The integrator must pin a release/commit, choose a compatible crypto backend and algorithm policy, provide transport glue, and track upstream security fixes. For compatibility-sensitive BMC deployments, pin a stable release rather than following `main` or an RC without qualification.
+**Assessment:** `libspdm` is a DMTF-maintained protocol-library option; this is not a finding that it is automatically the best system architecture or a drop-in common foundation. It does not by itself provide an OpenBMC service, D-Bus contract, endpoint discovery, durable policy, Redfish resources, device endorsement database, or systemd packaging. The integrator must pin a release/commit, choose a compatible crypto backend and algorithm policy, provide transport glue, and track libspdm security fixes. For compatibility-sensitive BMC deployments, pin a stable release rather than following `main` or an RC without qualification.
 
 **Sources:** [README](https://raw.githubusercontent.com/DMTF/libspdm/main/README.md), [VERSION.md](https://raw.githubusercontent.com/DMTF/libspdm/main/VERSION.md), [FIPS notes](https://github.com/DMTF/libspdm/blob/main/doc/fips.md), [test guide](https://github.com/DMTF/libspdm/blob/main/doc/test.md), [release 3.8.3](https://github.com/DMTF/libspdm/releases/tag/3.8.3), [security advisories](https://github.com/DMTF/libspdm/security/advisories).
 
@@ -478,23 +478,23 @@ DMTF DSP0268 defines the Redfish contract; it does not define an OpenBMC D-Bus i
 
 For OpenBMC, this is a projection across service boundaries, not a one-to-one serialization of D-Bus objects. The SPDM service owns endpoint discovery, protocol exchanges, and the evidence/measurement data exposed over D-Bus; `bmcweb` must map that data to the DMTF resource, advertise the action target, invoke signed measurement collection, and return the defined action response. The mapping must preserve the distinction between the signed transcript and the parsed measurement properties, and must not present identity verification as endorsement appraisal.
 
-In upstream `openbmc/spdm` `main` at `29ea6cb2`, the ComponentIntegrity namespace, policy/discovery scaffolding, responder holders, and placeholder `ComponentIntegrity` objects are merged; requester exchanges and result interfaces remain review-time work. Redfish therefore remains separate `bmcweb` integration work; neither those holders nor the placeholder objects establish a completed Redfish contract.
+In `openbmc/spdm` `main` at `29ea6cb2`, the ComponentIntegrity namespace, policy/discovery scaffolding, responder holders, and placeholder `ComponentIntegrity` objects are merged; requester exchanges and result interfaces remain review-time work. Redfish therefore remains separate `bmcweb` integration work; neither those holders nor the placeholder objects establish a completed Redfish contract.
 
 General `bmcweb` request handling and the mapping of D-Bus state to Redfish resources are described in [OpenBMC bmcweb](https://github.com/openbmc/bmcweb). A complete path needs `bmcweb` `ComponentIntegrity` routes and the `SPDMGetSignedMeasurements` action, Redfish Tasks and certificate links for long-running requests, and an SPDM service interface that returns a separate result for each request rather than only the latest per-endpoint properties.
 
 #### Evaluation
 
 **Strengths**
-- Native OpenBMC service shape and D-Bus policy/discovery integrations; the work is designed around upstream OpenBMC interfaces rather than a stand-alone vendor API.
+- Native OpenBMC service shape and D-Bus policy/discovery integrations; the work is designed around OpenBMC interfaces rather than a stand-alone vendor API.
 - Current Gerrit work targets the requester, MCTP transport, signed measurements, certificate/measurement objects, and service cleanup needed for an end-to-end service.
 - The Gerrit series exposes project direction and review activity. The existence of review iterations and tests is not equivalent to approval, mergeability, or passing CI for every change.
 
 **Gaps and risks**
 - Core capabilities are split between merged infrastructure and a sizeable open Gerrit stack. Open patches do not constitute a deployable/released implementation; dependency and API choices may still change.
-- The inspected GitHub tree is centered on service, policy, and endpoint discovery; it does not show a completed Redfish implementation. Redfish projection and upstream D-Bus interface landing/integration remain separate dependencies.
+- The inspected GitHub tree is centered on service, policy, and endpoint discovery; it does not show a completed Redfish implementation. Redfish projection and D-Bus interface landing/integration remain separate dependencies.
 - No tagged product release or end-to-end production qualification was established by this review. Validate protocol version/algorithm coverage, certificate trust and revocation policy, transport behavior, failure cleanup, upgrade/rollback, and complete Redfish-to-device attestation on the target platform before adoption.
 
-**Assessment:** Best strategic fit when the goal is an OpenBMC-native requester/service and upstream convergence. It is not a ready-to-deploy whole stack in the inspected merged-tree snapshot, because major protocol and object-model pieces remain in review. Prefer contributing to and tracking this path for convergence; do not pin a production deployment until the required series has merged, integrated, and passed end-to-end qualification for the target platform.
+**Assessment:** Best strategic fit when the goal is an OpenBMC-native requester/service and community convergence. It is not a ready-to-deploy whole stack in the inspected merged-tree snapshot, because major protocol and object-model pieces remain in review. Prefer contributing to and tracking this path for convergence; do not pin a production deployment until the required series has merged, integrated, and passed end-to-end qualification for the target platform.
 
 ## Open Gerrit changes — 2026-11-22 snapshot
 
@@ -575,7 +575,7 @@ The IBM requester series received new patchsets on 2026-11-19 to 2026-11-21 and 
 | Goal | Candidate direction | Gate before adoption |
 |---|---|---|
 | Reuse a maintained SPDM protocol engine | Evaluate DMTF `libspdm` at a pinned stable release | Confirm binding/backend/algorithm compatibility, security updates, build footprint, and transport/lifecycle integration. |
-| Converge on an upstream OpenBMC service | Track and contribute to OpenBMC `spdm` | Require the needed Gerrit series to merge, a reproducible target build, end-to-end attestation tests, and a supported release/update plan. |
+| Converge on the OpenBMC community service | Track and contribute to OpenBMC `spdm` | Require the needed Gerrit series to merge, a reproducible target build, end-to-end attestation tests, and a supported release/update plan. |
 
 These are evaluation paths, not mutually exclusive protocol choices: a daemon can depend on a protocol library, and a system may deliberately separate evidence collection from verification and acceptance policy. Keep protocol evidence, cryptographic verification, endorsement evaluation, authorization, and device-use gating as distinct responsibilities; a successful SPDM exchange alone is not a platform trust decision.
 
@@ -626,6 +626,6 @@ Before selecting or shipping an implementation, refresh the live source/review l
 
 ### Related OpenBMC references
 
-- [SPDM Implementations](#implementations-in-upstream-openbmc) — implementation evaluations and dated Gerrit snapshot
+- [SPDM Implementations](#implementations) — implementation evaluations and dated Gerrit snapshot
 - [MCTP Framework](MCTP-Framework.md) — MCTP architecture and OpenBMC integration
 - [OpenBMC bmcweb](https://github.com/openbmc/bmcweb) — Redfish service implementation

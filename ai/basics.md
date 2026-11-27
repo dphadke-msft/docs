@@ -81,7 +81,7 @@ Expert systems dominated the 1970s and 1980s and proved brittle, contributing to
 
 ### 2.3 The deep learning era (2006 to 2016)
 
-Deep learning took off when data, hardware, and method converged: CUDA (2007) made GPUs general-purpose, ImageNet (2009) supplied labeled data at scale, and AlexNet (2012) [5] won the ImageNet challenge by a wide margin on two consumer GPUs. Word embeddings, sequence-to-sequence models, attention, the Adam optimizer, and residual networks followed by 2015, the year Google deployed its first TPU for inference.
+Deep learning took off when data, hardware, and method converged: [CUDA](hardware-and-scaling.md#81-why-ai-needs-accelerators) (2007) made NVIDIA GPUs easier to program for general-purpose computation, ImageNet (2009) supplied labeled data at scale, and AlexNet (2012) [5] won the ImageNet challenge by a wide margin on two consumer GPUs. Word embeddings, sequence-to-sequence models, attention, the Adam optimizer, and residual networks followed by 2015, the year Google deployed its first TPU for inference.
 
 ### 2.4 Transformers and scale (2017 to 2022)
 
@@ -105,7 +105,7 @@ Hardware moved to rack scale: GB200 NVL72 joins 72 GPUs in one liquid-cooled NVL
 | 1989 | Universal approximation theorem; LeCun's CNN | Theoretical expressiveness; practical convolutional networks |
 | 1997 | LSTM | Long-range memory in recurrent networks |
 | 2003 | Neural probabilistic language model | Learned embeddings plus next-word prediction |
-| 2007 | CUDA | GPUs become general-purpose parallel computers |
+| 2007 | CUDA | Easier general-purpose programming on NVIDIA GPUs |
 | 2009 | ImageNet | Large labeled dataset for benchmarking |
 | 2012 | AlexNet | GPU-trained deep CNN wins ImageNet; deep learning era begins |
 | 2014 | Seq2seq, attention, Adam | Core building blocks of modern language models |

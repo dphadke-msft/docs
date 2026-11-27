@@ -1,7 +1,5 @@
 # AI Fundamentals: Tokens, Models, Training, Inference and the Hardware That Runs Them
 
-*A technical paper for platform, firmware, and systems engineers.*
-
 *Last updated: November 26, 2026.*
 
 Related pages: [Models: frontier and open-weight evaluation](models.md).
@@ -78,13 +76,13 @@ Related pages: [Models: frontier and open-weight evaluation](models.md).
 
 ## 1. Introduction and scope
 
-This paper explains the fundamentals of modern AI from the bottom up, with enough mathematics to make the engineering trade-offs legible. It is written for engineers who build platforms, firmware, and infrastructure, and who need a working model of what the accelerators in their racks are actually doing. Its thesis is that an LLM is one very large function, and that almost every engineering problem around it, from training to serving to choosing a model, comes down to moving data to and between matrix units and keeping the result trustworthy. The rack, not the chip, is now the computer, so its power delivery, cooling, telemetry, security, and reliability firmware directly set AI throughput and correctness.
+This page explains the fundamentals of modern AI from the bottom up, with enough mathematics to make the engineering trade-offs legible. It is written for engineers who build platforms, firmware, and infrastructure, and who need a working model of what the accelerators in their racks are actually doing. Its thesis is that an LLM is one very large function, and that almost every engineering problem around it, from training to serving to choosing a model, comes down to moving data to and between matrix units and keeping the result trustworthy. The rack, not the chip, is now the computer, so its power delivery, cooling, telemetry, security, and reliability firmware directly set AI throughput and correctness.
 
 In brief, a large language model (LLM) is a differentiable function that maps a sequence of tokens to a probability distribution over the next token. Training fits that function by gradient descent at about 6 FLOPs per parameter per token: a 70B model trained on 15 trillion tokens needs ≈ 6.3 × 10²⁴ FLOPs, or 22–23 days on 8,192 H100 GPUs at 40% utilization. Inference splits into compute-bound prefill and memory-bandwidth-bound decode. Because arithmetic has outgrown memory and interconnect bandwidth, performance is now governed by data movement, power, and cooling, and systems scale both up (larger NVLink or ICI domains) and out (RDMA networks with data, tensor, pipeline, and expert parallelism). Finally, output quality is a property of the whole chain, from training data and prompt format to decoding, quantization, and serving, so choosing and evaluating a model is an engineering decision in its own right.
 
-Section 2 traces the history of the field. Sections 3 to 6 cover the mathematical and algorithmic core: tokens, models, training, and inference. Section 7 covers numerical precision, sections 8 and 9 cover hardware and performance analysis, and section 10 covers vertical and horizontal scaling. Sections 11 and 12 cover model choice and model quality, because platform teams increasingly host, attest, and serve models, and many quality failures trace back to the platform. Section 13 turns the findings into actions for platform and firmware engineers, and section 14 concludes. [Appendix C](models.md) evaluates current frontier and open-weight models.
+Section [2](#2-a-short-chronicle-of-ai) traces the history of the field. Sections [3](#3-tokens-turning-language-into-numbers) to [6](#6-inference) cover the mathematical and algorithmic core: tokens, models, training, and inference. Section [7](#7-numerical-precision) covers numerical precision, sections [8](#8-hardware-gpus-tpus-and-the-memory-wall) and [9](#9-performance-analysis) cover hardware and performance analysis, and section [10](#10-scaling-vertical-versus-horizontal) covers vertical and horizontal scaling. Sections [11](#11-open-weight-versus-closed-models) and [12](#12-what-model-performance-and-correctness-depend-on) cover model choice and model quality, because platform teams increasingly host, attest, and serve models, and many quality failures trace back to the platform. Section [13](#13-implications-for-platform-and-firmware-engineering) turns the findings into actions for platform and firmware engineers, and section [14](#14-conclusion) concludes. [Appendix C](models.md) evaluates current frontier and open-weight models.
 
-Unless stated otherwise, hardware figures are vendor-published peak numbers. Peak numbers are upper bounds; delivered performance is usually 30% to 60% of peak for well-tuned training and can be far lower for latency-bound inference. All worked examples in this paper are illustrative calculations, not measurements. Product, model, and benchmark facts are stated as of November 2026 and will date quickly.
+Unless stated otherwise, hardware figures are vendor-published peak numbers. Peak numbers are upper bounds; delivered performance is usually 30% to 60% of peak for well-tuned training and can be far lower for latency-bound inference. All worked examples in this page are illustrative calculations, not measurements. Product, model, and benchmark facts are stated as of November 2026 and will date quickly.
 
 ## 2. A short chronicle of AI
 
@@ -190,7 +188,7 @@ A decoder-only transformer, the architecture behind essentially all current LLMs
 
 2.  Normalization, then a position-wise feed-forward network (FFN), usually a gated variant such as SwiGLU that expands the width by a factor of ≈ 3–4 and projects back.
 
-The *residual stream*, the running vector for each token that every block reads from and adds to, is what makes stacks of 80 or more layers trainable. With a gated FFN and grouped-query attention, about 80% of a block's parameters sit in the FFN layers (≈ 82% for the 70B configuration used in this paper) and the rest in attention projections; with full multi-head attention and a plain 4× FFN the split is closer to two-thirds and one-third. Both are matrix multiplications, which is why the transformer maps so well onto matrix hardware.
+The *residual stream*, the running vector for each token that every block reads from and adds to, is what makes stacks of 80 or more layers trainable. With a gated FFN and grouped-query attention, about 80% of a block's parameters sit in the FFN layers (≈ 82% for the 70B configuration used in this page) and the rest in attention projections; with full multi-head attention and a plain 4× FFN the split is closer to two-thirds and one-third. Both are matrix multiplications, which is why the transformer maps so well onto matrix hardware.
 
 ### 4.4 Parameters, FLOPs and model families
 
@@ -226,7 +224,7 @@ Parameters are updated by a variant of stochastic gradient descent, θ ← θ �
 
 ### 5.3 Memory footprint of training
 
-Training needs far more memory than weight alone. With mixed precision and AdamW, a common accounting is 16 bytes per parameter: 2 bytes for BF16 weights, 2 for BF16 gradients, and 12 for the FP32 master weights and the two FP32 Adam moments. A 70B model therefore needs 70 × 10⁹ × 16 bytes = 1,120 GB just for model and optimizer state, before activations, which is far more than any single accelerator holds. Activations, the intermediate values saved for the backward pass, add a term that grows with batch size and sequence length; activation checkpointing trades roughly one extra forward pass of compute for not storing most of them. This memory pressure, more than FLOPs, is what forces sharding across many devices (section 10).
+Training needs far more memory than weight alone. With mixed precision and AdamW, a common accounting is 16 bytes per parameter: 2 bytes for BF16 weights, 2 for BF16 gradients, and 12 for the FP32 master weights and the two FP32 Adam moments. A 70B model therefore needs 70 × 10⁹ × 16 bytes = 1,120 GB just for model and optimizer state, before activations, which is far more than any single accelerator holds. Activations, the intermediate values saved for the backward pass, add a term that grows with batch size and sequence length; activation checkpointing trades roughly one extra forward pass of compute for not storing most of them. This memory pressure, more than FLOPs, is what forces sharding across many devices (section [10](#10-scaling-vertical-versus-horizontal)).
 
 ### 5.4 Scaling laws and compute-optimal training
 
@@ -238,7 +236,7 @@ L(N, D) = E + A / N^α + B / D^β
 
 with fitted values of roughly E ≈ 1.69, A ≈ 406.4, B ≈ 410.7, α ≈ 0.34, and β ≈ 0.28. E is the irreducible entropy of the data; the other two terms are the penalties for a finite model and finite data. Minimizing L for a fixed compute budget C ≈ 6ND gives the well-known heuristic of about 20 training tokens per parameter, so a compute-optimal 70B model would see about 1.4 trillion tokens.
 
-In practice, production models are trained far past that point. Inference cost scales with N, so a smaller model trained on many more tokens (e.g., 15 trillion tokens for a 70B model, \> 10× the Chinchilla ratio) is cheaper to serve for the same quality. The training budget for that example is 6 × 70 × 10⁹ × 15 × 10¹² ≈ 6.3 × 10²⁴ FLOPs. At a peak of 989 dense BF16 TFLOP/s per H100 and 40% model FLOPs utilization (MFU, the share of peak spent on useful model math; section 9.2), this takes ≈ 4.4 million GPU-hours, or ≈ 22.5 days on 8,192 GPUs, before allowing for restarts and failures.
+In practice, production models are trained far past that point. Inference cost scales with N, so a smaller model trained on many more tokens (e.g., 15 trillion tokens for a 70B model, \> 10× the Chinchilla ratio) is cheaper to serve for the same quality. The training budget for that example is 6 × 70 × 10⁹ × 15 × 10¹² ≈ 6.3 × 10²⁴ FLOPs. At a peak of 989 dense BF16 TFLOP/s per H100 and 40% model FLOPs utilization (MFU, the share of peak spent on useful model math; section [9.2](#92-utilization-metrics)), this takes ≈ 4.4 million GPU-hours, or ≈ 22.5 days on 8,192 GPUs, before allowing for restarts and failures.
 
 ### 5.5 The training pipeline
 
@@ -278,7 +276,7 @@ For a 70B-class model with 80 layers, 8 KV heads (grouped-query attention), head
 
 ### 6.3 Batching and arithmetic intensity
 
-The way to make decode efficient is *batching*: process many sequences in the same step, so each weight read from HBM is reused across the batch. For BF16 weights, a decode step at batch size B performs about 2B FLOPs per 2 bytes of weights read, an arithmetic intensity (FLOPs per byte moved; the roofline model in section 9.1 formalizes this) of about B FLOPs per byte. An H100 needs about 295 FLOPs per byte (989 TFLOP/s ÷ 3.35 TB/s) to be compute-bound, so decode only approaches the compute roof at batch sizes in the hundreds, and the KV-cache reads (which do not amortize across the batch) push the requirement higher still. Continuous (in-flight) batching admits and retires sequences at every step rather than waiting for a whole batch to finish, keeping the batch full.
+The way to make decode efficient is *batching*: process many sequences in the same step, so each weight read from HBM is reused across the batch. For BF16 weights, a decode step at batch size B performs about 2B FLOPs per 2 bytes of weights read, an arithmetic intensity (FLOPs per byte moved; the roofline model in section [9.1](#91-the-roofline-model) formalizes this) of about B FLOPs per byte. An H100 needs about 295 FLOPs per byte (989 TFLOP/s ÷ 3.35 TB/s) to be compute-bound, so decode only approaches the compute roof at batch sizes in the hundreds, and the KV-cache reads (which do not amortize across the batch) push the requirement higher still. Continuous (in-flight) batching admits and retires sequences at every step rather than waiting for a whole batch to finish, keeping the batch full.
 
 ### 6.4 Sampling and decoding strategies
 
@@ -288,7 +286,7 @@ The model outputs a distribution; a sampler chooses the token. *Greedy decoding*
 
 | **Technique** | **What it does** | **Main benefit** |
 |----|----|----|
-| Quantization (FP8, INT8, FP4, INT4; formats in section 7) | Stores weights, and sometimes activations and KV cache, in fewer bits | Fewer bytes per step; more capacity; faster decode |
+| Quantization (FP8, INT8, FP4, INT4; formats in section [7](#7-numerical-precision)) | Stores weights, and sometimes activations and KV cache, in fewer bits | Fewer bytes per step; more capacity; faster decode |
 | Grouped-query attention | Shares KV heads across query heads | Smaller KV cache |
 | Paged KV cache and prefix caching | Allocates cache in blocks; reuses shared prompt prefixes | Higher concurrency; lower TTFT for repeated prefixes |
 | Continuous batching | Adds and removes sequences at every step | Higher utilization |
@@ -388,7 +386,7 @@ At rack scale, power is a first-class performance constraint. A Vera Rubin NVL72
 
 *Horizontal scaling* (scale-out) adds more scale-up domains and connects them over a network, typically InfiniBand or RDMA-capable Ethernet at 400 to 800 Gb/s per accelerator. Scale-out bandwidth per device is roughly 18× (H100: 900 vs 50 GB/s) to 30× (Rubin: 3.0 TB/s vs 100 GB/s) lower than scale-up bandwidth, and latency is higher.
 
-The boundary has moved steadily outward. In this paper a node is one server, a scale-up domain is the set of devices joined by NVLink or ICI, and a pod (or cluster) is many scale-up domains joined by a data-center network. A scale-up domain used to be eight GPUs in one server. With GB200 and Vera Rubin NVL72, the scale-up domain is a 72-GPU rack that NVIDIA describes as acting as a single massive GPU, with 130 TB/s of aggregate NVLink bandwidth in the GB200 generation. On TPUs, the ICI torus spans up to 9,216 chips, and multiple superpods are joined over the data-center network.
+The boundary has moved steadily outward. In this page a node is one server, a scale-up domain is the set of devices joined by NVLink or ICI, and a pod (or cluster) is many scale-up domains joined by a data-center network. A scale-up domain used to be eight GPUs in one server. With GB200 and Vera Rubin NVL72, the scale-up domain is a 72-GPU rack that NVIDIA describes as acting as a single massive GPU, with 130 TB/s of aggregate NVLink bandwidth in the GB200 generation. On TPUs, the ICI torus spans up to 9,216 chips, and multiple superpods are joined over the data-center network.
 
 ### 10.2 Vertical scaling in depth
 
@@ -476,7 +474,7 @@ Neither option dominates. A closed API is the fastest path to the highest capabi
 
 ### 11.3 What open weights mean for hardware
 
-Self-hosting turns model choice into a sizing problem that sections 6 to 10 already provide the tools for: weight memory is parameters × bytes per parameter, and the KV cache grows with context length and concurrency. Mixture-of-experts open models change the arithmetic. OpenAI's gpt-oss-120b has 117 billion total parameters in 36 layers but activates only 5.1 billion per token, routing each token to 4 of 128 experts. Compute per token therefore follows the active parameters (2 × 5.1 × 10⁹ ≈ 10 GFLOPs), while memory capacity follows the total.
+Self-hosting turns model choice into a sizing problem that sections [6](#6-inference) to [10](#10-scaling-vertical-versus-horizontal) already provide the tools for: weight memory is parameters × bytes per parameter, and the KV cache grows with context length and concurrency. Mixture-of-experts open models change the arithmetic. OpenAI's gpt-oss-120b has 117 billion total parameters in 36 layers but activates only 5.1 billion per token, routing each token to 4 of 128 experts. Compute per token therefore follows the active parameters (2 × 5.1 × 10⁹ ≈ 10 GFLOPs), while memory capacity follows the total.
 
 Its MoE weights were post-trained in the 4-bit MXFP4 format, which lets the model run on a single 80 GB GPU such as an H100. As a rough check, if all 117 × 10⁹ parameters were stored at ≈ 4.25 bits (4-bit elements plus a shared 8-bit scale per 32-element block), the weights would take ≈ 62 GB, against 234 GB in BF16, a 3.8× reduction; the non-MoE weights stay at higher precision, so the real checkpoint is somewhat larger. OpenAI reports that all evaluations were run with the same MXFP4 quantization, so the deployed model is the evaluated model. That is not true in general: a community 4-bit build of a model released in BF16 is a different model and has to be re-evaluated.
 
@@ -541,15 +539,15 @@ At 99% per step a 50-step task succeeds about 60% of the time; at 99.9% per step
 
 Decoding settings change answers without changing the model. Low temperature or greedy decoding favors the most probable continuation and suits extraction, classification, and code; higher temperature increases diversity and, with it, the error rate. Reasoning models add a further dial, the test-time compute budget: the gpt-oss models, for example, expose low, medium, and high reasoning effort, trading latency and tokens for accuracy.
 
-Quantization (section 7) reduces memory and bandwidth at some cost in fidelity. Average benchmark loss is often small at 8 bits and larger at 4 bits, but the loss concentrates in long-tail knowledge, long contexts, arithmetic, and less common languages, which averages hide. KV-cache quantization has a similar effect on long-context recall. The rule is to evaluate the exact configuration that is deployed.
+Quantization (section [7](#7-numerical-precision)) reduces memory and bandwidth at some cost in fidelity. Average benchmark loss is often small at 8 bits and larger at 4 bits, but the loss concentrates in long-tail knowledge, long contexts, arithmetic, and less common languages, which averages hide. KV-cache quantization has a similar effect on long-context recall. The rule is to evaluate the exact configuration that is deployed.
 
 Even at temperature zero, served models are often not reproducible. Floating-point addition is not associative, and high-performance kernels choose different reduction orders depending on batch size, which in turn depends on server load. He and colleagues at Thinking Machines Lab (2025) showed that 1,000 temperature-zero completions of the same prompt on Qwen3-235B-A22B produced 80 distinct outputs, diverging around the 103rd token; with batch-invariant RMSNorm, matrix-multiplication, and attention kernels, all 1,000 were identical. Determinism has a price: in their Qwen3-8B test the deterministic path took 42 seconds against 26 seconds for default vLLM, about 1.6× slower. A deterministic mode is worth that cost for testing, auditing, and regression detection, and usually not for production throughput.
 
-At fleet scale, hardware faults join the list. Silent data corruption in an accelerator or its HBM produces wrong numbers with no error signal; in training it can corrupt a checkpoint, and in inference it produces occasional, irreproducible wrong output. This ties model correctness directly to the reliability, availability, and serviceability (RAS) features discussed in sections 9.4 and 13.
+At fleet scale, hardware faults join the list. Silent data corruption in an accelerator or its HBM produces wrong numbers with no error signal; in training it can corrupt a checkpoint, and in inference it produces occasional, irreproducible wrong output. This ties model correctness directly to the reliability, availability, and serviceability (RAS) features discussed in sections [9.4](#94-power-cooling-and-reliability) and [13](#13-implications-for-platform-and-firmware-engineering).
 
 ### 12.5 Degradation modes
 
-*Degradation* means a decline in output quality relative to an earlier baseline. Some causes lie in the model, some in the data it sees, and some in the system around it. Where the quality-chain table in section 12.1 lists what sets quality, this table lists how it fails over time.
+*Degradation* means a decline in output quality relative to an earlier baseline. Some causes lie in the model, some in the data it sees, and some in the system around it. Where the quality-chain table in section [12.1](#121-the-quality-chain) lists what sets quality, this table lists how it fails over time.
 
 | **Mode** | **Mechanism** | **Typical symptom** | **Mitigation** |
 |----|----|----|----|
@@ -587,7 +585,7 @@ Because quality depends on the whole chain, it has to be measured on the deploye
 
 ## 13. Implications for platform and firmware engineering
 
-The thesis of this paper has a direct consequence for platform and firmware teams: as the rack and pod become the unit of compute, power, cooling, telemetry, security, and RAS move from supporting functions into the critical path of AI throughput and correctness. A slow or unreliable health signal from a baseboard management controller (BMC) or rack manager translates directly into lost accelerator hours. The table maps the paper's main findings to concrete platform and firmware actions.
+The thesis in the introduction has a direct consequence for platform and firmware teams: as the rack and pod become the unit of compute, power, cooling, telemetry, security, and RAS move from supporting functions into the critical path of AI throughput and correctness. A slow or unreliable health signal from a baseboard management controller (BMC) or rack manager translates directly into lost accelerator hours. The table maps the paper's main findings to concrete platform and firmware actions.
 
 | **Finding** | **Platform and firmware action** | **Section** |
 |----|----|----|
@@ -600,7 +598,7 @@ The thesis of this paper has a direct consequence for platform and firmware team
 | Correctness depends on the exact serving configuration | Pin firmware, driver, runtime, and kernel versions together with the model; provide deterministic test modes for regression checks | 12.4, 12.6 |
 | Scale-out communication dominates large jobs | Treat RDMA congestion control, link health, and topology-aware placement as platform features rather than application tuning | 10.3, 10.5 |
 
-Two cross-cutting points follow. First, the boundary between firmware, infrastructure software, and ML operations is blurring: a firmware change to power capping or error handling can move model throughput or correctness as much as a kernel change. Second, AI assistance for firmware work itself, such as code review, log triage, and datasheet parsing, needs the same evaluation discipline as any other deployment (section 12.6 and [Appendix C](models.md)).
+Two cross-cutting points follow. First, the boundary between firmware, infrastructure software, and ML operations is blurring: a firmware change to power capping or error handling can move model throughput or correctness as much as a kernel change. Second, AI assistance for firmware work itself, such as code review, log triage, and datasheet parsing, needs the same evaluation discipline as any other deployment (section [12.6](#126-measuring-and-controlling-quality) and [Appendix C](models.md)).
 
 ## 14. Conclusion
 

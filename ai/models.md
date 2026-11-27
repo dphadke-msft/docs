@@ -2,7 +2,7 @@
 
 *Last updated: November 26, 2026.*
 
-Related pages: [AI Fundamentals](basics.md), the paper this evaluation was split from. Section references below point to that paper.
+Related pages: [AI Fundamentals](basics.md), which this page was split out of (it was Appendix C there). Section references below point to that page.
 
 ## Contents
 

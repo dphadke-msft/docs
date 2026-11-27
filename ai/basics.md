@@ -146,7 +146,7 @@ As a rule of thumb, one token is about three-quarters of an English word, or abo
 
 ### 3.2 Embeddings
 
-Each token ID indexes a row of an *embedding matrix* W_E of shape |V| × d, where |V| is the vocabulary size and d is the model width (e.g., 4,096 or 8,192). The result is a d-dimensional vector. Embeddings are learned during training, so tokens used in similar contexts end up near each other in the vector space. The same idea, learned dense vectors, is what makes semantic search and retrieval-augmented generation (RAG) work.
+Each token ID indexes a row of an *embedding matrix* `W_E` of shape `|V| × d`, where `|V|` is the vocabulary size and `d` is the model width (e.g., 4,096 or 8,192). The result is a d-dimensional vector. Embeddings are learned during training, so tokens used in similar contexts end up near each other in the vector space. The same idea, learned dense vectors, is what makes semantic search and retrieval-augmented generation (RAG) work.
 
 Because attention by itself is order-agnostic, position must be injected. The original transformer added fixed sinusoidal position vectors. Most current models use rotary position embeddings (RoPE), which rotate pairs of query and key dimensions by an angle proportional to position, so that the dot product between two tokens depends on their relative distance. Extending a model's context window largely comes down to how RoPE frequencies are scaled.
 
@@ -158,13 +158,13 @@ An *autoregressive* language model factorizes the probability of a sequence with
 P(x1, ..., xT) = P(x1) × P(x2 | x1) × ... × P(xT | x1, ..., xT-1)
 ```
 
-The model only ever learns one thing: given a prefix, output a probability distribution over the next token. The final hidden vector h is projected to |V| logits z = W_U·h, where W_U is the output (unembedding) matrix, and the softmax function turns them into probabilities, p_i = exp(z_i) / Σ_j exp(z_j). Generation repeats this step, appending one sampled token at a time.
+The model only ever learns one thing: given a prefix, output a probability distribution over the next token. The final hidden vector `h` is projected to `|V|` logits `z = W_U·h`, where `W_U` is the output (unembedding) matrix, and the softmax function turns them into probabilities, `p_i = exp(z_i) / Σ_j exp(z_j)`. Generation repeats this step, appending one sampled token at a time.
 
 ## 4. Models: the transformer and its variants
 
 ### 4.1 Neural networks as function approximators
 
-A neural network is a composition of parameterized functions. A single layer computes y = σ(W·x + b), where W is a weight matrix, b a bias vector, and σ a non-linear activation such as ReLU or GELU. Without the non-linearity, any stack of layers would collapse into one linear map. With it, deep networks can represent highly complex functions, and the universal approximation theorem guarantees that sufficiently wide networks can approximate any continuous function. What the theorem does not guarantee is that gradient descent will find good weights or that the result will generalize; those are empirical properties that scale has largely delivered.
+A neural network is a composition of parameterized functions. A single layer computes `y = σ(W·x + b)`, where `W` is a weight matrix, `b` a bias vector, and `σ` a non-linear activation such as ReLU or GELU. Without the non-linearity, any stack of layers would collapse into one linear map. With it, deep networks can represent highly complex functions, and the universal approximation theorem guarantees that sufficiently wide networks can approximate any continuous function. What the theorem does not guarantee is that gradient descent will find good weights or that the result will generalize; those are empirical properties that scale has largely delivered.
 
 ### 4.2 Attention
 
@@ -174,9 +174,9 @@ The core operation of a transformer is *scaled dot-product attention*. Each toke
 Attention(Q, K, V) = softmax(Q·Kᵀ / √d_k + M) · V
 ```
 
-Q·Kᵀ is an n × n matrix of similarity scores between every pair of tokens. Dividing by √d_k keeps the scores in a range where softmax gradients do not vanish. M is a causal mask that sets scores for future positions to minus infinity, so a token can only attend to earlier tokens. The softmax turns each row into weights that sum to one, and multiplying by V produces a weighted mix of value vectors.
+`Q·Kᵀ` is an `n × n` matrix of similarity scores between every pair of tokens. Dividing by `√d_k` keeps the scores in a range where softmax gradients do not vanish. `M` is a causal mask that sets scores for future positions to minus infinity, so a token can only attend to earlier tokens. The softmax turns each row into weights that sum to one, and multiplying by `V` produces a weighted mix of value vectors.
 
-Multi-head attention runs n_h attention operations in parallel on lower-dimensional projections and concatenates the results, letting different heads specialize (syntax, coreference, copying, etc.). Grouped-query attention (GQA) shares each key/value head among several query heads, which cuts the memory needed to cache keys and values during inference by the grouping factor with little quality loss; multi-query attention is the extreme case with a single shared key/value head.
+Multi-head attention runs `n_h` attention operations in parallel on lower-dimensional projections and concatenates the results, letting different heads specialize (syntax, coreference, copying, etc.). Grouped-query attention (GQA) shares each key/value head among several query heads, which cuts the memory needed to cache keys and values during inference by the grouping factor with little quality loss; multi-query attention is the extreme case with a single shared key/value head.
 
 The cost of attention grows with the square of sequence length n, in both compute and (naively) memory. FlashAttention removes the memory problem by computing attention in tiles that stay in on-chip SRAM and never materializing the full n × n matrix; the quadratic compute remains, which is why very long contexts are still expensive.
 
@@ -192,7 +192,7 @@ The *residual stream*, the running vector for each token that every block reads 
 
 ### 4.4 Parameters, FLOPs and model families
 
-For a dense decoder-only model with N non-embedding parameters, a forward pass costs ≈ 2N FLOPs per token (one multiply and one add per weight), plus an attention term of ≈ 2·L·n·d that grows with the context length n. For a 70-billion-parameter model with 80 layers and width 8,192, the attention term at a 128K-token context is ≈ 1.7 × 10¹¹ FLOPs per token, slightly more than the 1.4 × 10¹¹ from the weights. At short contexts, the weight term dominates; at long contexts, attention does.
+For a dense decoder-only model with `N` non-embedding parameters, a forward pass costs ≈ `2N` FLOPs per token (one multiply and one add per weight), plus an attention term of ≈ `2·L·n·d` that grows with the context length `n`. For a 70-billion-parameter model with 80 layers and width 8,192, the attention term at a 128K-token context is ≈ 1.7 × 10¹¹ FLOPs per token, slightly more than the 1.4 × 10¹¹ from the weights. At short contexts, the weight term dominates; at long contexts, attention does.
 
 *Mixture-of-experts* (MoE) models replace each FFN with many expert FFNs and a small router that sends each token to the top-k experts (commonly 2 to 8 out of 64 to 256). Total parameters can be very large, while active parameters per token, which set the FLOPs, stay modest. MoE buys capacity cheaply in FLOPs but expensively in memory and communication: all experts must be resident somewhere, and tokens must be shuffled to the devices that hold their experts.
 
@@ -208,7 +208,7 @@ Pre-training minimizes the average negative log-likelihood of the actual next to
 Loss = −(1/T) Σ_t log P_θ(x_t | x_<t)
 ```
 
-This is the cross-entropy between the data distribution and the model's distribution, measured in nats (or bits with log base 2). Its exponential, perplexity = exp(Loss), can be read as the effective number of equally likely choices the model is hesitating between at each step. A model that drives this loss down on a broad corpus must learn grammar, facts, reasoning patterns, and code structure, because all of them help predict the next token.
+This is the cross-entropy between the data distribution and the model's distribution, measured in nats (or bits with log base 2). Its exponential, `perplexity = exp(Loss)`, can be read as the effective number of equally likely choices the model is hesitating between at each step. A model that drives this loss down on a broad corpus must learn grammar, facts, reasoning patterns, and code structure, because all of them help predict the next token.
 
 ### 5.2 Backpropagation and optimization
 
@@ -224,7 +224,7 @@ Parameters are updated by a variant of stochastic gradient descent, θ ← θ �
 
 ### 5.3 Memory footprint of training
 
-Training needs far more memory than weight alone. With mixed precision and AdamW, a common accounting is 16 bytes per parameter: 2 bytes for BF16 weights, 2 for BF16 gradients, and 12 for the FP32 master weights and the two FP32 Adam moments. A 70B model therefore needs 70 × 10⁹ × 16 bytes = 1,120 GB just for model and optimizer state, before activations, which is far more than any single accelerator holds. Activations, the intermediate values saved for the backward pass, add a term that grows with batch size and sequence length; activation checkpointing trades roughly one extra forward pass of compute for not storing most of them. This memory pressure, more than FLOPs, is what forces sharding across many devices (section [10](#10-scaling-vertical-versus-horizontal)).
+Training needs far more memory than weight alone. With mixed precision and AdamW, a common accounting is 16 bytes per parameter: 2 bytes for BF16 weights, 2 for BF16 gradients, and 12 for the FP32 master weights and the two FP32 Adam moments. A 70B model therefore needs `70 × 10⁹ × 16 bytes = 1,120 GB` just for model and optimizer state, before activations, which is far more than any single accelerator holds. Activations, the intermediate values saved for the backward pass, add a term that grows with batch size and sequence length; activation checkpointing trades roughly one extra forward pass of compute for not storing most of them. This memory pressure, more than FLOPs, is what forces sharding across many devices (section [10](#10-scaling-vertical-versus-horizontal)).
 
 ### 5.4 Scaling laws and compute-optimal training
 
@@ -234,9 +234,9 @@ Kaplan et al. (2020) observed that loss falls as a smooth power law in parameter
 L(N, D) = E + A / N^α + B / D^β
 ```
 
-with fitted values of roughly E ≈ 1.69, A ≈ 406.4, B ≈ 410.7, α ≈ 0.34, and β ≈ 0.28. E is the irreducible entropy of the data; the other two terms are the penalties for a finite model and finite data. Minimizing L for a fixed compute budget C ≈ 6ND gives the well-known heuristic of about 20 training tokens per parameter, so a compute-optimal 70B model would see about 1.4 trillion tokens.
+with fitted values of roughly `E ≈ 1.69`, `A ≈ 406.4`, `B ≈ 410.7`, `α ≈ 0.34`, and `β ≈ 0.28`. E is the irreducible entropy of the data; the other two terms are the penalties for a finite model and finite data. Minimizing L for a fixed compute budget `C ≈ 6ND` gives the well-known heuristic of about 20 training tokens per parameter, so a compute-optimal 70B model would see about 1.4 trillion tokens.
 
-In practice, production models are trained far past that point. Inference cost scales with N, so a smaller model trained on many more tokens (e.g., 15 trillion tokens for a 70B model, \> 10× the Chinchilla ratio) is cheaper to serve for the same quality. The training budget for that example is 6 × 70 × 10⁹ × 15 × 10¹² ≈ 6.3 × 10²⁴ FLOPs. At a peak of 989 dense BF16 TFLOP/s per H100 and 40% model FLOPs utilization (MFU, the share of peak spent on useful model math; section [9.2](#92-utilization-metrics)), this takes ≈ 4.4 million GPU-hours, or ≈ 22.5 days on 8,192 GPUs, before allowing for restarts and failures.
+In practice, production models are trained far past that point. Inference cost scales with N, so a smaller model trained on many more tokens (e.g., 15 trillion tokens for a 70B model, \> 10× the Chinchilla ratio) is cheaper to serve for the same quality. The training budget for that example is `6 × 70 × 10⁹ × 15 × 10¹² ≈ 6.3 × 10²⁴` FLOPs. At a peak of 989 dense BF16 TFLOP/s per H100 and 40% model FLOPs utilization (MFU, the share of peak spent on useful model math; section [9.2](#92-utilization-metrics)), this takes ≈ 4.4 million GPU-hours, or ≈ 22.5 days on 8,192 GPUs, before allowing for restarts and failures.
 
 ### 5.5 The training pipeline
 
@@ -262,7 +262,7 @@ Parameter-efficient methods such as LoRA, which train small low-rank adapter mat
 
 Serving a request has two very different phases. In *prefill*, the model processes the entire prompt in one forward pass. All prompt tokens are known, so the work is large, parallel matrix multiplications and the phase is compute-bound. Prefill determines time to first token (TTFT).
 
-In *decode*, the model generates output one token at a time. Each step processes a single new token per sequence but must read every weight from memory. For a 70B model in BF16 that is 70 × 10⁹ × 2 bytes = 140 GB of weights per step. Even spread across eight H100s with a combined 26.8 TB/s of HBM bandwidth, the upper bound for a single sequence is ≈ 190 tokens per second, and real systems achieve less. Decode is memory-bandwidth-bound, and it determines time per output token (TPOT) and overall throughput.
+In *decode*, the model generates output one token at a time. Each step processes a single new token per sequence but must read every weight from memory. For a 70B model in BF16 that is `70 × 10⁹ × 2 bytes = 140 GB` of weights per step. Even spread across eight H100s with a combined 26.8 TB/s of HBM bandwidth, the upper bound for a single sequence is ≈ 190 tokens per second, and real systems achieve less. Decode is memory-bandwidth-bound, and it determines time per output token (TPOT) and overall throughput.
 
 ### 6.2 The KV cache
 
@@ -272,7 +272,7 @@ To avoid recomputing attention over the whole prefix at every step, the server c
 KV bytes per token = 2 × layers × KV heads × head dimension × bytes per element
 ```
 
-For a 70B-class model with 80 layers, 8 KV heads (grouped-query attention), head dimension 128, and BF16 storage: 2 × 80 × 8 × 128 × 2 = 327,680 bytes ≈ 0.33 MB per token, or ≈ 43 GB for a single 128K-token context. With full multi-head attention (64 KV heads), the same context would need about 344 GB. Thirty-two concurrent users at 128K context would need about 1.4 TB of KV cache with GQA. KV-cache capacity, not weights, often limits how many users a server can hold, which is why HBM capacity, KV-cache quantization, paged allocation (vLLM's PagedAttention), prefix caching, and KV offload to CPU memory or SSD are central to serving design.
+For a 70B-class model with 80 layers, 8 KV heads (grouped-query attention), head dimension 128, and BF16 storage: `2 × 80 × 8 × 128 × 2 = 327,680 bytes` ≈ 0.33 MB per token, or ≈ 43 GB for a single 128K-token context. With full multi-head attention (64 KV heads), the same context would need about 344 GB. Thirty-two concurrent users at 128K context would need about 1.4 TB of KV cache with GQA. KV-cache capacity, not weights, often limits how many users a server can hold, which is why HBM capacity, KV-cache quantization, paged allocation (vLLM's PagedAttention), prefix caching, and KV offload to CPU memory or SSD are central to serving design.
 
 ### 6.3 Batching and arithmetic intensity
 
@@ -318,7 +318,7 @@ BF16 was popularized by Google's TPU v2 because it keeps FP32's exponent range, 
 
 ### 8.1 Why AI needs accelerators
 
-A transformer's work is dominated by dense general matrix multiplication (GEMM). A matrix multiply of an m×k by a k×n matrix performs 2mnk FLOPs on only mk + kn + mn input and output values, so its arithmetic intensity grows with the matrix size. That structure rewards hardware with enormous numbers of multiply-accumulate units fed from very fast local memory. CPUs, which spend much of their silicon on caches, branch prediction, and out-of-order control for serial code, deliver one to two orders of magnitude less matrix throughput per watt.
+A transformer's work is dominated by dense general matrix multiplication (GEMM). A matrix multiply of an `m×k` by a `k×n` matrix performs `2mnk` FLOPs on only `mk + kn + mn` input and output values, so its arithmetic intensity grows with the matrix size. That structure rewards hardware with enormous numbers of multiply-accumulate units fed from very fast local memory. CPUs, which spend much of their silicon on caches, branch prediction, and out-of-order control for serial code, deliver one to two orders of magnitude less matrix throughput per watt.
 
 ### 8.2 GPU architecture
 
@@ -366,7 +366,7 @@ Attainable FLOP/s = min(peak FLOP/s, arithmetic intensity × memory bandwidth)
 
 ### 9.2 Utilization metrics
 
-*Model FLOPs utilization* (MFU) is the ratio of useful model FLOPs (6N per token for training) to the hardware's peak. Well-tuned large-scale training typically reports ≈ 35–55% MFU. The gap comes from memory-bound operations, communication that is not fully overlapped with compute, pipeline bubbles, load imbalance in MoE routing, and failures and restarts. Hardware FLOPs utilization (HFU) also counts recomputation from activation checkpointing and is therefore higher.
+*Model FLOPs utilization* (MFU) is the ratio of useful model FLOPs (`6N` per token for training) to the hardware's peak. Well-tuned large-scale training typically reports ≈ 35–55% MFU. The gap comes from memory-bound operations, communication that is not fully overlapped with compute, pipeline bubbles, load imbalance in MoE routing, and failures and restarts. Hardware FLOPs utilization (HFU) also counts recomputation from activation checkpointing and is therefore higher.
 
 For inference, the relevant metrics are TTFT, TPOT (or inter-token latency), throughput in tokens per second per accelerator, and ultimately cost and energy per million tokens at a given latency target. These trade off against each other: larger batches raise throughput and lower cost but raise per-user latency.
 
@@ -407,7 +407,7 @@ Scaling out requires partitioning the work. Five strategies are combined in prac
 | Sequence or context parallelism (SP/CP) | The sequence dimension of long inputs | Ring exchanges of keys and values | Inside or across domains |
 | Expert parallelism (EP) | MoE experts across devices | All-to-all token dispatch and combine | Inside the scale-up domain where possible |
 
-*Data parallelism* is the simplest: every replica processes different data and the gradients are averaged. Its cost is one all-reduce of the full gradient per step. A ring all-reduce moves 2(g−1)/g × S bytes per device for a gradient of S bytes across g devices. For a 70B model's 140 GB of BF16 gradients (an illustrative case: a full 70B replica does not fit on one GPU, so in practice data parallelism is combined with sharding or model parallelism), this gives ≈ 0.54 s per step across 8 GPUs at 450 GB/s per direction of NVLink 4, and ≈ 5.6 s across 1,024 GPUs at 50 GB/s (400 Gb/s) of network bandwidth, which is why gradient communication is bucketed and overlapped with the backward pass, and why plain data parallelism alone does not suffice for large models.
+*Data parallelism* is the simplest: every replica processes different data and the gradients are averaged. Its cost is one all-reduce of the full gradient per step. A ring all-reduce moves `2(g−1)/g × S` bytes per device for a gradient of `S` bytes across `g` devices. For a 70B model's 140 GB of BF16 gradients (an illustrative case: a full 70B replica does not fit on one GPU, so in practice data parallelism is combined with sharding or model parallelism), this gives ≈ 0.54 s per step across 8 GPUs at 450 GB/s per direction of NVLink 4, and ≈ 5.6 s across 1,024 GPUs at 50 GB/s (400 Gb/s) of network bandwidth, which is why gradient communication is bucketed and overlapped with the backward pass, and why plain data parallelism alone does not suffice for large models.
 
 *Sharded data parallelism* (ZeRO stages 1 to 3, or PyTorch FSDP) removes the redundancy of every replica storing the full 16 bytes per parameter by partitioning optimizer state, gradients, and finally the weights themselves, gathering each layer's weights just before they are needed. It is the main reason models larger than a single device can be trained without hand-written model partitioning.
 
@@ -423,7 +423,7 @@ The governing principle is to place the most communication-intensive form of par
 
 ### 10.5 The limits of scaling out
 
-*Amdahl's law* bounds the speed-up from n devices when a fraction s of the work does not parallelize: speed-up = 1 / (s + (1 − s)/n). With just 1% serial or non-overlapped work, 72 devices deliver about 42×, and 1,024 devices about 91×. With 5%, the same 1,024 devices deliver under 20×. In distributed training the "serial" fraction is mostly communication that cannot be hidden, synchronization, and stragglers. Large clusters stay efficient by keeping the per-device problem large enough (weak scaling, in Gustafson's sense) that communication remains a small fraction of each step.
+*Amdahl's law* bounds the speed-up from `n` devices when a fraction `s` of the work does not parallelize: `speed-up = 1 / (s + (1 − s)/n)`. With just 1% serial or non-overlapped work, 72 devices deliver about 42×, and 1,024 devices about 91×. With 5%, the same 1,024 devices deliver under 20×. In distributed training the "serial" fraction is mostly communication that cannot be hidden, synchronization, and stragglers. Large clusters stay efficient by keeping the per-device problem large enough (weak scaling, in Gustafson's sense) that communication remains a small fraction of each step.
 
 Scale also brings operational limits: the probability that some component fails during a step grows with cluster size, network congestion and tail latency grow with fan-out, and synchronized load swings stress power delivery. Very large jobs therefore depend on fast checkpointing, spare capacity, reconfigurable topologies such as Google's OCS, and congestion-controlled RDMA fabrics.
 
@@ -474,7 +474,7 @@ Neither option dominates. A closed API is the fastest path to the highest capabi
 
 ### 11.3 What open weights mean for hardware
 
-Self-hosting turns model choice into a sizing problem that sections [6](#6-inference) to [10](#10-scaling-vertical-versus-horizontal) already provide the tools for: weight memory is parameters × bytes per parameter, and the KV cache grows with context length and concurrency. Mixture-of-experts open models change the arithmetic. OpenAI's gpt-oss-120b has 117 billion total parameters in 36 layers but activates only 5.1 billion per token, routing each token to 4 of 128 experts. Compute per token therefore follows the active parameters (2 × 5.1 × 10⁹ ≈ 10 GFLOPs), while memory capacity follows the total.
+Self-hosting turns model choice into a sizing problem that sections [6](#6-inference) to [10](#10-scaling-vertical-versus-horizontal) already provide the tools for: weight memory is parameters × bytes per parameter, and the KV cache grows with context length and concurrency. Mixture-of-experts open models change the arithmetic. OpenAI's gpt-oss-120b has 117 billion total parameters in 36 layers but activates only 5.1 billion per token, routing each token to 4 of 128 experts. Compute per token therefore follows the active parameters (`2 × 5.1 × 10⁹ ≈ 10` GFLOPs), while memory capacity follows the total.
 
 Its MoE weights were post-trained in the 4-bit MXFP4 format, which lets the model run on a single 80 GB GPU such as an H100. As a rough check, if all 117 × 10⁹ parameters were stored at ≈ 4.25 bits (4-bit elements plus a shared 8-bit scale per 32-element block), the weights would take ≈ 62 GB, against 234 GB in BF16, a 3.8× reduction; the non-MoE weights stay at higher precision, so the real checkpoint is somewhat larger. OpenAI reports that all evaluations were run with the same MXFP4 quantization, so the deployed model is the evaluated model. That is not true in general: a community 4-bit build of a model released in BF16 is a different model and has to be re-evaluated.
 
@@ -507,13 +507,13 @@ The first three rows are largely set when the model is chosen; open weights can 
 
 A model can only reproduce regularities present in its training data. Coverage determines what it knows, quality determines how reliably it knows it, and the cutoff date determines when its knowledge stops. Benchmark contamination, where test questions leak into training data, inflates published scores without improving real capability, so public leaderboard numbers are best read as upper bounds.
 
-*Hallucination* is partly a statistical consequence of the training objective. Kalai and colleagues at OpenAI (2025) argue that hallucinations originate as ordinary errors in binary classification: if incorrect statements cannot be distinguished from facts, pre-training produces them under natural statistical pressure. They persist after post-training because most benchmarks grade accuracy alone, which rewards guessing over admitting uncertainty. A simple scoring argument shows why. If a correct answer earns 1 point, an abstention earns 0, and a wrong answer costs λ points, a model with confidence c in its answer should respond only when
+*Hallucination* is partly a statistical consequence of the training objective. Kalai and colleagues at OpenAI (2025) argue that hallucinations originate as ordinary errors in binary classification: if incorrect statements cannot be distinguished from facts, pre-training produces them under natural statistical pressure. They persist after post-training because most benchmarks grade accuracy alone, which rewards guessing over admitting uncertainty. A simple scoring argument shows why. If a correct answer earns 1 point, an abstention earns 0, and a wrong answer costs `λ` points, a model with confidence `c` in its answer should respond only when
 
 ```text
 c − λ·(1 − c) > 0 ⇔ c > λ / (1 + λ)
 ```
 
-Under accuracy-only grading, λ = 0, so answering is always optimal and the model learns to guess. With λ = 1, the threshold is 50% confidence; with λ = 3, it is 75%. OpenAI's published SimpleQA figures illustrate the trade-off: gpt-5-thinking-mini abstained on 52% of questions, with 22% accuracy and a 26% error rate, while the older o4-mini abstained on 1%, with 24% accuracy and a 75% error rate. On accuracy alone, the older model looks slightly better; with a one-point penalty per error it scores −0.51 per question against −0.04.
+Under accuracy-only grading, `λ = 0`, so answering is always optimal and the model learns to guess. With `λ = 1`, the threshold is 50% confidence; with `λ = 3`, it is 75%. OpenAI's published SimpleQA figures illustrate the trade-off: gpt-5-thinking-mini abstained on 52% of questions, with 22% accuracy and a 26% error rate, while the older o4-mini abstained on 1%, with 24% accuracy and a 75% error rate. On accuracy alone, the older model looks slightly better; with a one-point penalty per error it scores −0.51 per question against −0.04.
 
 Post-training adds failure modes of its own. Optimizing against a learned reward model can produce *reward hacking* (outputs that score well but are wrong) and *sycophancy* (agreeing with the user's stated view). Fine-tuning on a narrow task can cause catastrophic forgetting of earlier capabilities, so a fine-tuned variant has to be re-evaluated on general tasks, not only on the target task.
 
@@ -527,7 +527,7 @@ Context length and position matter as well. Liu et al., in "Lost in the Middle" 
 
 Retrieved and tool-provided content is also an attack surface. Instructions and data share one token stream, so text inside a retrieved document, web page, or email can be read as an instruction (prompt injection). Correctness in agentic systems therefore depends on isolating untrusted content and limiting the actions a model may take, not on the model alone.
 
-Errors also compound in multi-step work. If each step of an agentic task succeeds independently with probability p, a task of n steps succeeds with probability
+Errors also compound in multi-step work. If each step of an agentic task succeeds independently with probability `p`, a task of `n` steps succeeds with probability
 
 ```text
 P(task succeeds) = pⁿ
@@ -612,7 +612,7 @@ Modern AI rests on a short list of ideas (tokens, attention, gradient descent, a
 
 | **Quantity** | **Assumptions** | **Result** |
 |----|----|----|
-| Training compute | 70B parameters, 15T tokens, 6ND | ≈ 6.3 × 10²⁴ FLOPs |
+| Training compute | 70B parameters, 15T tokens, `6ND` | ≈ 6.3 × 10²⁴ FLOPs |
 | Training time | H100 at 989 dense BF16 TFLOP/s, 40% MFU | ≈ 4.4 million GPU-hours; ≈ 22.5 days on 8,192 GPUs |
 | Compute-optimal data | 20 tokens per parameter for 70B | ≈ 1.4T tokens |
 | Training state memory | 16 bytes per parameter (mixed precision AdamW), 70B | ≈ 1,120 GB before activations |
@@ -625,7 +625,7 @@ Modern AI rests on a short list of ideas (tokens, attention, gradient descent, a
 | Pipeline bubble | 8 stages with 8 / 32 micro-batches | ≈ 47% / ≈ 18% |
 | Amdahl speed-up, 1% serial | 72 / 1,024 devices | ≈ 42× / ≈ 91× |
 | MoE weight memory | gpt-oss-120b, 117B parameters at ≈ 4.25 bits (MXFP4) vs BF16 | ≈ 62 GB vs 234 GB (≈ 3.8× smaller) |
-| Abstention threshold | Wrong answer costs λ = 1 / λ = 3 points | Answer only above 50% / 75% confidence |
+| Abstention threshold | Wrong answer costs `λ = 1` / `λ = 3` points | Answer only above 50% / 75% confidence |
 | Compounded task reliability | 50 steps at 99% / 99.9% per step | ≈ 60.5% / ≈ 95.1% |
 | Deterministic serving cost | Qwen3-8B, batch-invariant kernels vs default vLLM (42 s vs 26 s) | ≈ 1.6× slower |
 

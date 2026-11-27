@@ -316,6 +316,34 @@ When MCTP driver receives a message:
 5. `mctp_local_input()` queues complete message to receiving socket(s) by matching EID and message type
 6. Application retrieves message via `recvmsg()` or `recvfrom()`
 
+**Socket and core flow**
+
+Every transport binding shares this path between the socket and the driver. The driver flows under [Network drivers](#network-drivers) start where it hands off at `ndo_start_xmit()` and `netif_rx()`.
+
+```mermaid
+sequenceDiagram
+    participant Userspace
+    participant Socket as AF_MCTP Socket
+    participant MCTPCore as MCTP Core
+    participant Driver as MCTP Driver
+
+    %% Transmit Flow
+    Userspace->>Socket: sendto(), sendmsg(), send()
+    Socket-->>MCTPCore: mctp_sendmsg(), mctp_route_lookup()
+    Socket-->>MCTPCore: mctp_local_output()
+    Note over MCTPCore: Allocate tag, fragment to route MTU
+    MCTPCore-->>MCTPCore: mctp_dst_output(), mctp_neigh_lookup()
+    MCTPCore-->>Driver: dev_queue_xmit(), ndo_start_xmit()
+
+    %% Receive Flow
+    Driver-->>MCTPCore: netif_rx()
+    MCTPCore-->>MCTPCore: mctp_pkttype_receive(), mctp_route_lookup()
+    Note over MCTPCore: Forward non-local EIDs via mctp_dst_output()
+    MCTPCore-->>MCTPCore: mctp_dst_input(), reassemble
+    MCTPCore-->>Socket: sock_queue_rcv_skb()
+    Socket-->>Userspace: recvmsg(), recvfrom(), read()
+```
+
 #### Bridging and forwarding
 
 The kernel forwards a received packet whose destination EID is not local. Forwarding has existed since 5.15 and works only between interfaces in the same MCTP network, because the route lookup uses the network of the ingress interface. It lets the BMC act as an MCTP bridge between transport segments (e.g., I2C ↔ USB, I2C ↔ I3C). Linux 6.17 added gateway routes, which reach a range of EIDs through an intermediate bridge endpoint rather than a directly attached interface.
@@ -415,25 +443,16 @@ i2c-mux {
 
 MCTP I2C driver creates a new `i2c_client` to interact with I2C core.
 
-**Receive / Transmit Flow**
+**Driver flow**
 
 ```mermaid
 sequenceDiagram
-    participant Userspace
-    participant Socket
     participant MCTPCore as MCTP Core
     participant MCTPI2C as MCTP I2C
     participant I2CCore as I2C Core
     participant I2CBusDriver as I2C Bus Driver
 
     %% Transmit Flow
-    Userspace->>Socket: sendto(), sendmsg(), send()
-    Socket-->>MCTPCore: mctp_sendmsg()
-    MCTPCore-->>MCTPCore: mctp_route_lookup()
-    Note over MCTPCore,Socket: Local transmission
-    MCTPCore-->>Socket: mctp_local_output()
-    MCTPCore-->>MCTPCore: mctp_neigh_lookup()
-    Note over MCTPCore,MCTPI2C: External transmission
     MCTPCore-->>MCTPI2C: ndo_start_xmit() [mctp_i2c_start_xmit()]
     MCTPI2C-->>I2CCore: i2c_transfer()
     I2CCore-->>I2CBusDriver: adapter->master_xfer()
@@ -441,11 +460,7 @@ sequenceDiagram
     %% Receive Flow
     I2CBusDriver-->>I2CCore: Interrupt / Polling
     I2CCore-->>MCTPI2C: i2c_transfer() complete
-    MCTPI2C-->>MCTPCore: mctp_i2c_rx_complete()
-    MCTPCore-->>MCTPCore: mctp_route_input()
-    Note over MCTPCore,Socket: Local delivery
-    MCTPCore-->>Socket: mctp_local_input()
-    Socket-->>Userspace: recvmsg(), recvfrom(), read()
+    MCTPI2C-->>MCTPCore: mctp_i2c_rx_complete(), netif_rx()
 ```
 
 #### MCTP over I3C
@@ -464,25 +479,16 @@ To enable any I3C bus for MCTP, it must contain `mctp-controller` property. An M
 };
 ```
 
-**Receive / Transmit Flow**
+**Driver flow**
 
 ```mermaid
 sequenceDiagram
-    participant Userspace
-    participant Socket
     participant MCTPCore as MCTP Core
     participant MCTPI3C as MCTP I3C
     participant I3CCore as I3C Core
     participant I3CBusDriver as I3C Bus Driver
 
     %% Transmit Flow
-    Userspace->>Socket: sendto(), sendmsg(), send()
-    Socket-->>MCTPCore: mctp_sendmsg()
-    MCTPCore-->>MCTPCore: mctp_route_lookup()
-    Note over MCTPCore,Socket: Local transmission
-    MCTPCore-->>Socket: mctp_local_output()
-    MCTPCore-->>MCTPCore: mctp_neigh_lookup()
-    Note over MCTPCore,MCTPI3C: External transmission
     MCTPCore-->>MCTPI3C: ndo_start_xmit() [mctp_i3c_start_xmit()]
     MCTPI3C-->>I3CCore: i3c_device_do_priv_xfers()
     I3CCore-->>I3CBusDriver: ops->priv_xfers()
@@ -490,11 +496,7 @@ sequenceDiagram
     %% Receive Flow
     I3CBusDriver-->>I3CCore: Interrupt / Polling
     I3CCore-->>MCTPI3C: Transfer complete
-    MCTPI3C-->>MCTPCore: mctp_i3c_rx_complete()
-    MCTPCore-->>MCTPCore: mctp_route_input()
-    Note over MCTPCore,Socket: Local delivery
-    MCTPCore-->>Socket: mctp_local_input()
-    Socket-->>Userspace: recvmsg(), recvfrom(), read()
+    MCTPI3C-->>MCTPCore: mctp_i3c_rx_complete(), netif_rx()
 ```
 
 #### MCTP over PCC
@@ -534,23 +536,17 @@ Each subspace starts with the 16-byte Extended PCC shared-memory header (`struct
 
 On receive the driver drops a message, counting `rx_dropped`, if Length is shorter than Command plus the MCTP header (8 bytes), longer than the subspace size − 12, or Command is not `MCTP`.
 
-**Receive / Transmit Flow**
+**Driver flow**
 
 ```mermaid
 sequenceDiagram
-    participant Userspace
-    participant Socket
     participant MCTPCore as MCTP Core
     participant MCTPPCC as MCTP PCC
     participant PCCMailbox as PCC Mailbox
     participant Platform
 
     %% Transmit Flow
-    Userspace->>Socket: sendto(), sendmsg(), send()
-    Socket-->>MCTPCore: mctp_sendmsg()
-    MCTPCore-->>MCTPCore: mctp_route_lookup()
-    MCTPCore-->>MCTPCore: mctp_local_output(), mctp_dst_output()
-    MCTPCore-->>MCTPPCC: dev_queue_xmit(), ndo_start_xmit() [mctp_pcc_tx()]
+    MCTPCore-->>MCTPPCC: ndo_start_xmit() [mctp_pcc_tx()]
     Note over MCTPPCC: Push PCC header, netif_stop_queue()
     MCTPPCC-->>PCCMailbox: mbox_send_message()
     PCCMailbox-->>MCTPPCC: tx_prepare [mctp_pcc_tx_prepare()]
@@ -567,10 +563,6 @@ sequenceDiagram
     Note over MCTPPCC: Validate header, memcpy_fromio() into skb
     MCTPPCC-->>MCTPCore: netif_rx()
     PCCMailbox-->>Platform: pcc_chan_acknowledge()
-    MCTPCore-->>MCTPCore: mctp_pkttype_receive(), mctp_route_lookup()
-    Note over MCTPCore,Socket: Local delivery
-    MCTPCore-->>Socket: mctp_dst_input(), sock_queue_rcv_skb()
-    Socket-->>Userspace: recvmsg(), recvfrom(), read()
 ```
 
 - **Transmit:** `mctp_pcc_tx()` stops the queue before `mbox_send_message()` and wakes it once the message is queued. If the mailbox's software queue is full, it returns `NETDEV_TX_BUSY` and the queue stays stopped until a completion wakes it. A packet larger than the type 3 shared memory is dropped (`tx_dropped`). The skb is held until the completion interrupt, or polled completion when the PCCT has no interrupt, calls `mctp_pcc_tx_done()` in hard-IRQ context.
@@ -617,25 +609,16 @@ Pending PCC patches (October 2026) include "Release probe resources on failure" 
 
 #### MCTP over USB
 
-**Receive / Transmit Flow**
+**Driver flow**
 
 ```mermaid
 sequenceDiagram
-    participant Userspace
-    participant Socket
     participant MCTPCore as MCTP Core
     participant MCTPUSB as MCTP USB
     participant USBCore as USB Core
     participant USBDeviceDriver as USB Device Driver
 
     %% Transmit Flow
-    Userspace->>Socket: sendto(), sendmsg(), send()
-    Socket-->>MCTPCore: mctp_sendmsg()
-    MCTPCore-->>MCTPCore: mctp_route_lookup()
-    Note over MCTPCore,Socket: Local transmission
-    MCTPCore-->>Socket: mctp_local_output()
-    MCTPCore-->>MCTPCore: mctp_neigh_lookup()
-    Note over MCTPCore,MCTPUSB: External transmission
     MCTPCore-->>MCTPUSB: ndo_start_xmit() [mctp_usb_start_xmit()]
     MCTPUSB-->>USBCore: usb_submit_urb()
     USBCore-->>USBDeviceDriver: .submit()
@@ -643,11 +626,7 @@ sequenceDiagram
     %% Receive Flow
     USBDeviceDriver-->>USBCore: Interrupt / URB completion
     USBCore-->>MCTPUSB: usb_complete()
-    MCTPUSB-->>MCTPCore: mctp_usb_rx_complete()
-    MCTPCore-->>MCTPCore: mctp_route_input()
-    Note over MCTPCore,Socket: Local delivery
-    MCTPCore-->>Socket: mctp_local_input()
-    Socket-->>Userspace: recvmsg(), recvfrom(), read()
+    MCTPUSB-->>MCTPCore: mctp_usb_rx_complete(), netif_rx()
 ```
 
 #### UAPI

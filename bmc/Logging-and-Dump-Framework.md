@@ -4,6 +4,28 @@ Living document. Snapshot dates are given per inventory.
 
 Related pages: [DMTF Specifications](DMTF-Specifications.md) · [SPDM](SPDM-Framework.md) · [MCTP](MCTP-Framework.md) · [PLDM](PLDM-Framework.md).
 
+## Contents
+
+- [Abstract](#abstract)
+- [Standards and scope](#standards-and-scope)
+- [Architecture](#architecture)
+- [Log entry model](#log-entry-model)
+- [Dump model and taxonomy](#dump-model-and-taxonomy)
+- [Lifecycle, capacity and offload](#lifecycle-capacity-and-offload)
+- [Authentication and security](#authentication-and-security)
+- [Error reporting](#error-reporting)
+- [Relationship to OpenBMC](#relationship-to-openbmc)
+- [Implementations](#implementations)
+  - [Overview](#overview)
+  - [phosphor-logging](#phosphor-logging)
+  - [phosphor-debug-collector](#phosphor-debug-collector)
+  - [phosphor-sel-logger](#phosphor-sel-logger)
+  - [bmcweb log services](#bmcweb-log-services)
+- [Changes in flight](#changes-in-flight)
+- [Feature availability](#feature-availability)
+- [Testing and conformance](#testing-and-conformance)
+- [References](#references)
+
 ## Abstract
 
 A BMC records two kinds of diagnostic evidence. **Event logs** are small, structured records — a message identifier, severity, timestamp and arguments — that describe a condition at the moment it happened. **Dumps** are opaque archives — process cores, kernel panic records, journal snapshots, host crash data — collected on demand or after a failure so that the condition can be analyzed later. Both have to survive daemon restarts and limited flash, both are exposed to management clients through Redfish `LogService` resources, and both can trigger EventService notifications.

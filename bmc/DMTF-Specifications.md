@@ -4,6 +4,27 @@ Living document. Snapshot dates are given per inventory.
 
 Related pages: [MCTP](MCTP-Framework.md), [SPDM](SPDM-Framework.md), [PLDM](PLDM-Framework.md), [Logging and Dump](Logging-and-Dump-Framework.md).
 
+## Contents
+
+- [Overview](#overview)
+  - [Working groups and forums](#working-groups-and-forums)
+  - [How to read the tables](#how-to-read-the-tables)
+  - [Specification map](#specification-map)
+- [MCTP](#mctp)
+- [MCTP Transport Bindings](#mctp-transport-bindings)
+- [SPDM](#spdm)
+- [PLDM](#pldm)
+  - [PLDM modeling documents](#pldm-modeling-documents)
+- [NC-SI](#nc-si)
+- [Other MCTP Message Types](#other-mctp-message-types)
+- [White Papers and Tools](#white-papers-and-tools)
+- [Work in Progress and Upcoming Deliverables](#work-in-progress-and-upcoming-deliverables)
+  - [Public Work in Progress documents](#public-work-in-progress-documents)
+  - [Working group targets (2026-11-08 snapshot)](#working-group-targets-2026-11-08-snapshot)
+- [Open-Source Reference Implementations](#open-source-reference-implementations)
+- [Redfish](#redfish)
+- [References](#references)
+
 ## Overview
 
 This page indexes the DMTF standards that OpenBMC management and device-security designs build on: MCTP and its transport bindings, SPDM and its secured-message bindings, PLDM, Redfish, and the other message types carried over MCTP. It is a publication snapshot. It does not explain the protocols or claim that any implementation conforms to a listed revision; the framework pages do that.

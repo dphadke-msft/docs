@@ -4,6 +4,40 @@ Living document. Snapshot dates are given per inventory.
 
 Related pages: [DMTF Specifications](DMTF-Specifications.md) · [MCTP](MCTP-Framework.md) · [PLDM](PLDM-Framework.md) · [Logging and Dump](Logging-and-Dump-Framework.md).
 
+## Contents
+
+- [Abstract](#abstract)
+- [Scope and conventions](#scope-and-conventions)
+- [Background and standards](#background-and-standards)
+  - [SPDM specification family](#spdm-specification-family)
+  - [SPDM version landscape](#spdm-version-landscape)
+  - [Algorithm negotiation](#algorithm-negotiation)
+  - [Transcript model](#transcript-model)
+- [Protocol walkthrough](#protocol-walkthrough)
+  - [Connection, session, and concurrency](#connection-session-and-concurrency)
+  - [Phase 1 — Version, capabilities, algorithms](#phase-1--version-capabilities-algorithms)
+  - [Phase 2 — Identity](#phase-2--identity)
+  - [Phase 3 — Measurements](#phase-3--measurements)
+  - [Optional session establishment](#optional-session-establishment)
+  - [Freshness, replay, and TOCTOU](#freshness-replay-and-toctou)
+  - [Illustrative requester and attestation path](#illustrative-requester-and-attestation-path)
+- [Transport bindings](#transport-bindings)
+- [Redfish `ComponentIntegrity` resource](#redfish-componentintegrity-resource)
+  - [Observed OpenBMC read-only GET mapping](#observed-openbmc-read-only-get-mapping)
+- [Threat model and security considerations](#threat-model-and-security-considerations)
+- [Implementations](#implementations)
+  - [At a glance](#at-a-glance)
+  - [SPDM 1.5 readiness and tooling (2026-10-14 snapshot)](#spdm-15-readiness-and-tooling-2026-10-14-snapshot)
+  - [DMTF `libspdm`](#dmtf-libspdm)
+  - [OpenBMC `spdm`](#openbmc-spdm)
+- [Open Gerrit changes — 2026-11-22 snapshot](#open-gerrit-changes--2026-11-22-snapshot)
+- [Adoption guidance](#adoption-guidance)
+- [Evidence limits and revalidation checklist](#evidence-limits-and-revalidation-checklist)
+- [Glossary](#glossary)
+- [References](#references)
+  - [Standards](#standards)
+  - [Related OpenBMC references](#related-openbmc-references)
+
 ## Abstract
 
 This page describes **SPDM (Security Protocol and Data Model)**: relevant DMTF specifications, version negotiation, identity and measurement flows, transcripts, sessions, transport bindings, and security considerations. It also evaluates DMTF `libspdm` and the OpenBMC `spdm` daemon, distinguishing merged behavior from open proposals.

@@ -4,6 +4,36 @@ Living document. Snapshot dates are given per inventory.
 
 Related pages: [DMTF specifications](DMTF-Specifications.md) · [SPDM](SPDM-Framework.md) · [PLDM](PLDM-Framework.md) · [Logging and dump](Logging-and-Dump-Framework.md).
 
+## Contents
+
+- [Overview](#overview)
+- [Standards](#standards)
+  - [Specification family](#specification-family)
+  - [Message types](#message-types)
+  - [Roles and identifiers](#roles-and-identifiers)
+- [Messages and Transactions](#messages-and-transactions)
+  - [Packet format](#packet-format)
+  - [Transmission unit by binding](#transmission-unit-by-binding)
+  - [Control messages](#control-messages)
+  - [Completion codes and timing](#completion-codes-and-timing)
+- [Protocol Walkthrough](#protocol-walkthrough)
+  - [1. Bus owner discovery and EID assignment](#1-bus-owner-discovery-and-eid-assignment)
+  - [2. Capability discovery](#2-capability-discovery)
+  - [3. Routing and bridging](#3-routing-and-bridging)
+  - [4. Endpoint removal and recovery](#4-endpoint-removal-and-recovery)
+- [OpenBMC Integration](#openbmc-integration)
+  - [Message exchange](#message-exchange)
+  - [Control plane](#control-plane)
+- [Security and Operational Boundaries](#security-and-operational-boundaries)
+- [Implementations](#implementations)
+  - [Linux kernel MCTP](#linux-kernel-mctp)
+  - [CodeConstruct mctp and mctpd](#codeconstruct-mctp-and-mctpd)
+  - [OpenBMC libmctp](#openbmc-libmctp)
+  - [Selecting an Implementation](#selecting-an-implementation)
+- [Review Inventory](#review-inventory)
+- [Evaluation and Bring-Up](#evaluation-and-bring-up)
+- [References](#references)
+
 ## Overview
 
 The Management Component Transport Protocol (MCTP, DMTF DSP0236) is a transport-independent message protocol between management controllers and managed devices inside a platform. It defines the packet format, logical endpoint addressing (EIDs), fragmentation, routing and bridging, and a small control-message set. Transport binding specifications define how MCTP packets are framed and physically addressed on each medium (SMBus/I2C, I3C, PCIe VDM, USB, serial, KCS, MMBI, PCC). PLDM, SPDM, NVMe-MI, NC-SI, CXL and vendor-defined messages are MCTP *message types* carried on top.

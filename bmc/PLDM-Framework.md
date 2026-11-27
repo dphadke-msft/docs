@@ -4,6 +4,35 @@ Living document. Snapshot dates are given per inventory.
 
 Related pages: [DMTF specifications](DMTF-Specifications.md) · [SPDM](SPDM-Framework.md) · [MCTP](MCTP-Framework.md) · [Logging and dump](Logging-and-Dump-Framework.md)
 
+## Contents
+
+- [Overview](#overview)
+- [Standards](#standards)
+  - [Specification family](#specification-family)
+  - [Roles and identifiers](#roles-and-identifiers)
+- [Messages and Transactions](#messages-and-transactions)
+  - [Wire format](#wire-format)
+  - [Concurrency, timing, and errors](#concurrency-timing-and-errors)
+  - [Multipart data](#multipart-data)
+- [Protocol Walkthrough](#protocol-walkthrough)
+  - [1. Transport and PLDM discovery](#1-transport-and-pldm-discovery)
+  - [2. Platform Monitoring and Control](#2-platform-monitoring-and-control)
+  - [3. FRU inventory](#3-fru-inventory)
+  - [4. BIOS, SMBIOS, RDE, and File Transfer](#4-bios-smbios-rde-and-file-transfer)
+  - [5. Firmware Update](#5-firmware-update)
+- [Redfish and bmcweb Integration](#redfish-and-bmcweb-integration)
+- [Security and Operational Boundaries](#security-and-operational-boundaries)
+- [Implementations](#implementations)
+  - [Implementation overview](#implementation-overview)
+  - [OpenBMC libpldm](#openbmc-libpldm)
+  - [OpenBMC PLDM Daemon](#openbmc-pldm-daemon)
+- [Review Inventory](#review-inventory)
+  - [Integration work to track](#integration-work-to-track)
+  - [Complete OpenBMC Gerrit queues](#complete-openbmc-gerrit-queues)
+  - [GitHub implementation queues](#github-implementation-queues)
+- [Evaluation and Bring-Up](#evaluation-and-bring-up)
+- [References](#references)
+
 ## Overview
 
 **Platform Level Data Model (PLDM)** defines messages and data models for platform discovery, sensors, effecters, inventory, BIOS configuration, firmware update, and device management. It separates the management protocol from the transport carrying it. On OpenBMC, PLDM commonly runs over MCTP; PLDM is neither an MCTP routing service nor a replacement for Redfish.

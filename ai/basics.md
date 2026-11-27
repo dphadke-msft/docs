@@ -2,7 +2,7 @@
 
 *A technical paper for platform, firmware, and systems engineers.*
 
-*Author: Dhananjay Phadke. Last updated: November 26, 2026.*
+*Last updated: November 26, 2026.*
 
 Related pages: [Models: frontier and open-weight evaluation](models.md).
 

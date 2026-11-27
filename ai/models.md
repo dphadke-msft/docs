@@ -1,6 +1,6 @@
 # Frontier and Open-Weight Model Evaluation (November 2026)
 
-*Author: Dhananjay Phadke. Last updated: November 26, 2026.*
+*Last updated: November 26, 2026.*
 
 Related pages: [AI Fundamentals](basics.md), the paper this evaluation was split from. Section references below point to that paper.
 

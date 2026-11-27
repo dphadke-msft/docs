@@ -730,6 +730,8 @@ Address, route, neighbour and link-state monitoring lets userspace react to conf
 
 In an `AF_MCTP` system, use it only for a binding with no kernel driver. Applications using `mctp-demux-daemon` talk to it over a Unix socket, and their EIDs and routing are not visible to the kernel stack or to `mctpd`.
 
+It is still in use. `pldm` and `libpldm` keep an `mctp-demux` transport, and the IBM and IEI machine layers build `pldm` with `transport-mctp-demux` and install `libmctp` until their machines move to in-kernel MCTP. New platforms should use `AF_MCTP`.
+
 ### Selecting an Implementation
 
 | Need | Use | Avoid |

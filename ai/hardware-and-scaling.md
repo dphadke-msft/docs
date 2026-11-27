@@ -13,6 +13,7 @@ Related pages: [AI fundamentals](basics.md), [Models](models.md), [Quality and a
   - [8.2 GPU architecture](#82-gpu-architecture)
   - [8.3 TPU architecture](#83-tpu-architecture)
   - [8.4 Other accelerators](#84-other-accelerators)
+    - [Microsoft Azure Maia](#microsoft-azure-maia)
   - [8.5 Accelerator comparison](#85-accelerator-comparison)
   - [8.6 The memory wall](#86-the-memory-wall)
 - [9. Performance analysis](#9-performance-analysis)
@@ -52,7 +53,15 @@ Ironwood, the seventh generation, is the first dual-compute-die TPU. Each chip h
 
 ### 8.4 Other accelerators
 
-The same design pressures have produced a family of alternatives: AMD's Instinct GPUs, Intel's Gaudi, hyperscaler ASICs such as AWS Trainium and Inferentia and Microsoft's Maia, and wafer-scale or SRAM-heavy designs such as Cerebras and Groq that trade HBM capacity for extreme on-chip bandwidth and low latency. NVIDIA's Vera Rubin platform itself now includes Groq 3 LPX racks for very-low-latency token generation alongside NVL72 racks. The common thread is that every design is a different answer to the same question: how to keep matrix units fed with data.
+The same design pressures have produced a family of alternatives: AMD's Instinct GPUs, Intel's Gaudi, hyperscaler ASICs such as AWS Trainium and Inferentia, and wafer-scale or SRAM-heavy designs such as Cerebras and Groq that trade HBM capacity for extreme on-chip bandwidth and low latency. NVIDIA's Vera Rubin platform itself now includes Groq 3 LPX racks for very-low-latency token generation alongside NVL72 racks. The common thread is that every design is a different answer to the same question: how to keep matrix units fed with data.
+
+#### Microsoft Azure Maia
+
+Maia is Microsoft's family of custom AI accelerators for Azure. Like Google's TPU, Maia is designed for tensor workloads rather than as a general-purpose GPU. The first generation, **Maia 100**, paired a tensor unit for training and inference with a vector processor for other operations. A separate data-movement engine could bring the next block of inputs into on-chip memory while the compute units worked on the current block [71].
+
+**Maia 200** targets inference. Its tensor cores support FP8 and FP4, and its 272 MB of on-chip SRAM lets kernels reuse data without fetching it again from HBM. The software path parallels the GPU example in [section 8.1](#81-why-ai-needs-accelerators): a model can start in PyTorch, but the Maia SDK uses Maia kernels and a Triton compiler targeting Maia rather than NVIDIA's CUDA stack. Microsoft announced the SDK in preview in January 2026 [72] and reported in October that Maia 200 was running models for Microsoft services [73]. That is a deployment claim, not a statement that customers can rent a Maia VM.
+
+For **Maia 300**, Microsoft's October 2026 announcement describes a 96-accelerator rack with 27.6 TB of HBM and a 167 kW rack power envelope [73]. The distinction between chip and rack matters: each chip has 18 TB/s of local memory bandwidth, but a model split across chips must also move data over the network. The sum of the chips' memory bandwidths is not the bandwidth available for that exchange.
 
 ### 8.5 Accelerator comparison
 
@@ -65,6 +74,11 @@ For the figures below, see the Rubin architecture and production specifications 
 | NVIDIA Rubin (shipping spec) | ~4,000 (estimate) | 17,500 (vendor training figure) | 288 GB HBM4 | 19.2 TB/s | 3.0 TB/s (NVLink 6) | 72 GPUs |
 | Google TPU v5p | 459 | — | 95 GiB | 2.77 TB/s | 1,200 GB/s (ICI) | 8,960 chips |
 | Google TPU7x Ironwood | 2,307 | 4,614 | 192 GiB HBM3E | 7.38 TB/s | 1,200 GB/s (ICI) | 9,216 chips |
+| Microsoft Maia 100 [71] | — | — | 64 GB HBM2E | 1.8 TB/s | — | — |
+| Microsoft Maia 200 [72] | — | — | 216 GB HBM3e | 7 TB/s | 2.8 TB/s (bidirectional) | — |
+| Microsoft Maia 300 (announced) [73] | — | — | ~288 GB HBM4 (rack total ÷ 96) | 18 TB/s | — | 96 accelerators |
+
+A dash means no like-for-like figure is shown. For example, Microsoft quotes over 5 PFLOP/s at FP8 for Maia 200 [72]. That headline figure is not used here as a dense FP8 comparison.
 
 GB200 per-GPU values are derived from NVIDIA's DGX GB200 rack totals (13.4 TB of HBM3e, 576 TB/s, 360 dense FP8 PFLOP/s across 72 GPUs); the BF16 figure assumes the 2:1 FP8-to-BF16 ratio of Hopper and Blackwell. The Rubin BF16 figure is an estimate; Rubin's FP8-to-BF16 ratio is closer to 4:1. Rubin values are from NVIDIA's revised shipping specification. TPU values are from Google Cloud documentation. Scale-up bandwidths are not directly comparable across vendors because topologies differ (switched all-to-all for NVLink, 3D torus for ICI).
 
@@ -201,3 +215,9 @@ The main levers are the ones already covered: batching and caching (section [6.3
 [68] Elsworth et al., "Measuring the environmental impact of delivering AI at Google Scale," 2025. <https://arxiv.org/abs/2508.15734>
 
 [70] Oviedo et al., "Energy Use of AI Inference: Efficiency Pathways, and Test-Time Scaling," 2025. <https://arxiv.org/abs/2509.20241>
+
+[71] Microsoft Azure Infrastructure Blog, "Inside Maia 100: Revolutionizing AI Workloads with Microsoft's Custom AI Accelerator," August 2024. <https://techcommunity.microsoft.com/blog/azureinfrastructureblog/inside-maia-100-revolutionizing-ai-workloads-with-microsofts-custom-ai-accelerat/4229118>
+
+[72] Microsoft, "Maia 200: The AI accelerator built for inference," January 2026. <https://blogs.microsoft.com/blog/2026/01/26/maia-200-the-ai-accelerator-built-for-inference/>
+
+[73] Microsoft, "Microsoft to expand Azure Maia system to multi-gigawatt deployments," October 2026. <https://blogs.microsoft.com/blog/2026/10/12/microsoft-to-expand-azure-maia-system-to-multi-gigawatt-deployments/>

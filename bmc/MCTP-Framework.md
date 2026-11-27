@@ -722,28 +722,6 @@ The MCTP core exposes configuration through rtnetlink. `mctpd` and the `mctp` to
 
 Address, route, neighbour and link-state monitoring lets userspace react to configuration changes. See the [control-plane example](#control-plane) and [bridging and forwarding](#bridging-and-forwarding) for `mctp` commands, and the [Netlink Handbook](https://docs.kernel.org/userspace-api/netlink/index.html) for the general socket interface.
 
-#### I/O path
-
-![Kernel MCTP I2C and I3C stack](assets/mctp/kernel-mctp-stack.svg)
-
-The diagram shows the kernel I2C/I3C layers alongside a historical D-Bus-to-daemon application path. In the upstream `AF_MCTP` model described here, applications send and receive directly through sockets; `mctpd` supplies control-plane discovery and routing, not application-payload forwarding.
-
-**Outbound: application to device**
-
-1. The application sends a message through `sendto()` or `sendmsg()` with the destination network, EID and message type.
-2. The MCTP socket/core path performs route and neighbour lookup and fragments a locally originated message to the effective MTU.
-3. Packets reach the network interface through `dev_queue_xmit()` and the binding driver's `ndo_start_xmit()`.
-4. The binding driver frames each packet and submits it to the physical transport's bus driver.
-5. The low-level driver transmits the packet to the device.
-
-**Inbound: device to application**
-
-1. The physical transport receives a packet and invokes the binding driver's callback.
-2. The binding driver delivers it through `netif_rx()` to the `ETH_P_MCTP` protocol handler.
-3. The core looks up the destination in the ingress network. Non-local packets are forwarded without re-fragmentation.
-4. For local delivery the core reassembles fragments, matches the socket using endpoint, message type and tag context, and queues the message.
-5. The application receives the payload and source address through `recvmsg()` or `recvfrom()`.
-
 ### CodeConstruct mctp and mctpd
 
 [`CodeConstruct/mctp`](https://github.com/CodeConstruct/mctp) contains the `mctp` netlink tool, the `mctpd` control daemon, test clients and `mctp-bench`. `mctpd` performs MCTP control only; applications exchange payloads directly over `AF_MCTP`.

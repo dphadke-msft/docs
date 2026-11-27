@@ -1,0 +1,13 @@
+site_name: AI for platform engineers
+site_url: https://dphadke-msft.github.io/docs/
+docs_dir: ai
+theme: readthedocs
+nav:
+  - Start here: README.md
+  - AI fundamentals: basics.md
+  - Hardware and scaling: hardware-and-scaling.md
+  - Models: models.md
+  - Quality and agents: quality-and-agents.md
+validation:
+  links:
+    anchors: warn

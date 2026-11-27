@@ -86,43 +86,20 @@ Every MCTP packet is wrapped in the medium-specific header and trailer of its bi
 | Message tag | 3 bits | Matches responses to requests and separates interleaved messages |
 | IC and message type | 1 + 7 bits | First byte of the first packet of a message |
 
-The baseline transmission unit is 64 bytes of MCTP payload, and every MCTP path must carry it. Larger transmission units are optional and must be supported by every hop on the path; DSP0236 Query Hop and binding-specific negotiation (for example I3C MRL/MWL) determine what is usable. Bridges do not re-fragment, so the source must size packets for the smallest hop; per-binding limits are in [Transmission unit and MTU by binding](#transmission-unit-and-mtu-by-binding). A receiver discards a message when a packet is lost, out of sequence or out of order, so upper layers retry at their own level. The message integrity check, when the IC bit is set, is defined by the message type, not by MCTP.
+The baseline transmission unit is 64 bytes of MCTP payload, and every MCTP path must carry it. Larger units are optional and must be supported by every hop, because bridges do not re-fragment. A receiver discards a message when a packet is lost, out of sequence or out of order, so upper layers retry at their own level. The message integrity check, when the IC bit is set, is defined by the message type, not by MCTP.
 
-### Transmission unit and MTU by binding
+### Transmission unit by binding
 
-DSP0236 sizes packets by transmission unit (TU): the packet payload after the 4-byte MCTP header, excluding binding framing. Every endpoint must accept the 64-byte baseline TU, and every packet of a message except the last carries the full TU. A larger TU is usable only when every hop on the path supports it. Linux expresses the same limit as the network-device MTU, which includes the 4-byte MCTP header but not binding framing, so Linux MTU 68 equals TU 64. MTU values in this section are Linux MTUs unless marked as TU.
+The transmission unit (TU) is the packet payload after the 4-byte MCTP header. Linux expresses it as the network-device MTU, which includes that header, so MTU 68 equals the 64-byte baseline TU. Drivers default to the baseline; raise the device MTU (`mctp link set <dev> mtu <N>`) or a per-route MTU only when the peer and every hop support it. From Linux 6.17 local fragmentation uses the smaller of the device and route MTU; forwarded packets are never re-fragmented.
 
-| Binding | Specification limit | Linux driver | Default MTU | Min MTU | Max MTU |
-|:--|:--|:--|:--|:--|:--|
-| SMBus/I2C, DSP0237 1.2.0 | Byte count = TU + 5 (source address and MCTP header), 8-bit, PEC excluded; TU ≤ 250 | `mctp-i2c` (5.18) | 254 | 68 | 254 |
-| I3C, DSP0233 1.0.1 | Baseline private write of 69 bytes (TU 64, header and PEC). Larger limits are set per target by SETMWL/GETMWL (controller to target) and SETMRL/GETMRL (target to controller), counted with header and PEC | `mctp-i3c` (6.7) | 65535 | 68 | 65535 |
-| PCIe VDM, DSP0238 1.4.0 | Baseline TU 64 (16 dwords); larger TUs optional and dword aligned; the last packet is padded with 0–3 bytes | None in mainline | — | — | — |
-| Serial, DSP0253 1.0.0 | Byte count = TU + 4, 8-bit, FCS and escapes excluded; baseline frame 74 bytes before escaping | `mctp-serial` (5.17) | 68 | 68 | 68 |
-| KCS, DSP0254 1.0.0 | Byte count = TU + 4, PEC excluded; baseline message 72 bytes | None in mainline | — | — | — |
-| USB 1.0 framing, DSP0283 | 8-bit length including the 4-byte USB transport header; a packet does not span bulk transfers, but several may share one | `mctp-usb` (6.15) | 68 | 68 | 251 |
-| USB 1.1 packet spanning, DSP0283 1.1.1 | 13-bit length including the header; a packet may span bulk transfers; interface subclass `0x02` | `mctp-usb` with `mctp-usblib` (7.3) | 68 | 68 | 8187 |
-| MMBI, DSP0284 1.0.1 | DSP0236 TU rules, bounded by the MMBI buffer size | None in mainline | — | — | — |
-| PCC, DSP0292 1.0.0 | Shared-memory subspace of at least 84 bytes; maximum TU = subspace length − 20 | `mctp-pcc` ([v45 under review](#mctp-over-pcc), not in mainline) | 68 | 68 | min(outbox, inbox subspace size) − 16 |
-
-- `mctp-i2c` drops a transmit larger than its maximum MTU. 254 is the largest value an 8-bit SMBus byte count allows.
-- `mctp-i3c` advertises a 65535 device MTU but drops a transmit when the packet plus PEC exceeds the peer's MWL. Set the route MTU to at most the peer MWL − 1.
-- `mctp-serial` fixes the MTU at the baseline.
-- `mctp-usb` uses 1.0 framing (maximum 251) unless the interface subclass is `0x02`, in which case 7.3 and later enable spanning (maximum 8187). The 68 default keeps baseline interoperability until a larger MTU is configured.
-- `mctp-pcc` values are from the unmerged v45 posting. Its maximum MTU is the DSP0292 maximum TU plus the 4-byte MCTP header, taken from the smaller of the two subspaces.
-
-#### Effective MTU and runtime selection
-
-- The device MTU is set with `mctp link set <dev> mtu <N>` (or `ip link set`) within the driver's minimum and maximum. A route MTU is set with `mctp route add <eid> via <dev> mtu <N>`; 0 means the device MTU.
-- From Linux 6.17, local fragmentation uses the smaller of the device MTU and the route MTU. Gateway routes use the smallest MTU along the gateway chain.
-- On earlier kernels, a route MTU larger than the device MTU sizes the fragments anyway, and the oversize fragments are then dropped by the device or driver. Keep route MTUs at or below the device MTU.
-- The kernel requires only that an MTU exceed the MCTP header. It does not reject a route MTU below 68, which produces fragments smaller than the baseline TU.
-- Forwarded packets are never re-fragmented. A packet larger than the egress MTU is dropped with `-EMSGSIZE`, so the usable path TU is the smallest hop, which DSP0236 Query Hop discovers.
-- CodeConstruct `mctpd` adds peer routes at the interface's minimum MTU (68 for current drivers). `au.com.codeconstruct.MCTP.Endpoint1.SetMTU` replaces the route with a larger MTU once the peer and path are known to support it.
-
-#### Open items
-
-- PCIe VDM, KCS and MMBI have no mainline network driver, so their Linux MTU depends on the implementation chosen.
-- The PCC row may change if the [`mctp-pcc` submission](#mctp-over-pcc) is revised before merge.
+| Binding | Linux driver | Maximum MTU |
+|:--|:--|:--|
+| SMBus/I2C (DSP0237) | `mctp-i2c` | 254 (8-bit byte count) |
+| I3C (DSP0233) | `mctp-i3c` | Per-peer maximum write length (MWL) − 1 |
+| Serial (DSP0253) | `mctp-serial` | 68 (baseline only) |
+| USB (DSP0283) | `mctp-usb` | 251; 8187 with packet spanning (7.3+) |
+| PCC (DSP0292) | `mctp-pcc` (under review) | Smaller shared-memory subspace − 16 |
+| PCIe VDM, KCS, MMBI | None in mainline | — |
 
 ### Control messages
 
@@ -178,7 +155,7 @@ Request-to-response time, retry counts and instance-ID expiry are set by each tr
 1. For a bridge, the bus owner sends Allocate Endpoint IDs with a pool start and size. The bridge assigns EIDs from that pool to endpoints on its downstream buses.
 2. The bus owner sends Routing Information Update to give the bridge routes to EIDs on other buses. It can read the bridge's table back with Get Routing Table Entries.
 3. In DSP0236 1.4.0, a bridge that needs more EIDs sends Request EID Pool, and a bus owner can reclaim unused EIDs with Release EID Pool.
-4. Query Hop discovers the bridges on a path and the transmission unit each passes. Bridges forward packets without re-fragmenting, so the usable TU is the smallest on the path; see [Transmission unit and MTU by binding](#transmission-unit-and-mtu-by-binding).
+4. Query Hop discovers the bridges on a path and the transmission unit each passes. Bridges forward packets without re-fragmenting, so the usable TU is the smallest on the path.
 5. On Linux, the BMC adds one gateway route for the bridge's pool (`mctp route add <start>-<end> gw <bridge-eid>`) instead of a direct route per endpoint. Gateway routes are in mainline from 6.17; older kernels need per-EID routes on the bridge's interface.
 
 ### 4. Endpoint removal and recovery
@@ -325,7 +302,7 @@ When an application sends an MCTP message:
 2. If local delivery, message is queued to receiving socket(s)
 3. If external delivery:
    - Neighbor lookup translates EID to L2 address
-   - Message is fragmented into packets no larger than the route's effective MTU (see [MTU](#transmission-unit-and-mtu-by-binding))
+   - Message is fragmented into packets no larger than the route's effective MTU (see [Transmission unit by binding](#transmission-unit-by-binding))
    - Each fragment is enqueued for transmission via driver
 4. Driver transmits fragment(s) over the transport medium
 
@@ -382,15 +359,13 @@ When a message arrives on one interface destined for an EID on another:
 **Key Considerations**
 
 - **Network scope**: The kernel forwards only within one MCTP network. Put bridged interfaces in the same network and use separate networks only for segments that must stay isolated
-- **MTU**: Forwarded packets are never re-fragmented. The originator must fragment to the smallest MTU on the path, which DSP0236 Query Hop discovers, and route MTUs should reflect that path. See [Transmission unit and MTU by binding](#transmission-unit-and-mtu-by-binding)
+- **MTU**: Forwarded packets are not re-fragmented, so the originator sizes packets for the smallest hop on the path
 - **Userspace coordination**: `mctpd` or equivalent must configure the routes/neighbors; the kernel does not discover topology
 - **Tag preservation**: Forwarded packets are unmodified, so the tag and tag-owner bit pass through and the endpoints correlate requests and responses end to end
 
 #### Network drivers
 
 MCTP drivers are located in `drivers/net/mctp`. Each of the drivers create a network interface (`netdev`) for every HW interface (enabled for MCTP) and work with the respective HW subsystem (bus drivers) for receiving and transmitting over HW bus.
-
-Each driver sets the default, minimum and maximum MTU of its network device from the limits of its bus. Protocol transmission-unit limits by binding are summarized in [Transmission unit and MTU by binding](#transmission-unit-and-mtu-by-binding); driver MTUs and runtime selection are implementation details covered on this page.
 
 **Source**
 
@@ -473,10 +448,6 @@ sequenceDiagram
     Socket-->>Userspace: recvmsg(), recvfrom(), read()
 ```
 
-**MTU**
-
-`mctp-i2c` sets a default and maximum MTU of 254 and a minimum of 68. 254 is the largest packet an 8-bit SMBus byte count allows (TU 250), since the count also covers the source address byte; the MCTP core rejects larger packets with `-EMSGSIZE`. See [Transmission unit and MTU by binding](#transmission-unit-and-mtu-by-binding).
-
 #### MCTP over I3C
 [Kernel I3C Subsystem Documentation](https://docs.kernel.org/driver-api/i3c/index.html)
 
@@ -525,10 +496,6 @@ sequenceDiagram
     MCTPCore-->>Socket: mctp_local_input()
     Socket-->>Userspace: recvmsg(), recvfrom(), read()
 ```
-
-**MTU**
-
-`mctp-i3c` sets a default and maximum MTU of 65535 and a minimum of 68. Each peer's maximum write length (MWL) and maximum read length (MRL) are read from the I3C core. A transmit is dropped when the packet plus PEC exceeds the peer's MWL, so set the route MTU for each peer to at most MWL − 1.
 
 #### MCTP over PCC
 
@@ -610,10 +577,6 @@ sequenceDiagram
 - **Receive:** the callback copies the packet out of type 4 shared memory before returning. `pcc_mbox_irq()` then calls `pcc_chan_acknowledge()`, which rings the platform doorbell when the platform set `PCC_CMD_COMPLETION_NOTIFY`.
 - **Lifecycle:** `ndo_open` requests the outbox and then the inbox channel; each must be at least 84 bytes, else `-EINVAL`. Messages are received only while the interface is up. `ndo_stop` frees the inbox, drops the in-flight and queued mailbox messages (counted as `tx_dropped`), frees the outbox and wakes the queue.
 
-**MTU**
-
-`mctp-pcc` sets a default and minimum MTU of 68 and a maximum of min(outbox, inbox shared-memory size) − 16. This equals the DSP0292 maximum TU (subspace length − 20) plus the 4-byte MCTP header. Each subspace must be at least 84 bytes (16 + 68). DSP0292 recommends subspaces large enough for whole application messages to avoid fragmentation, noting that 128 or 256 bytes of message space suits most uses; SPDM and PLDM transfers may need more or rely on their own chunking. The default stays at 68; raise it with `mctp link set mctppcc<N> mtu <size>` when both subspaces and the peer support it.
-
 **Security**
 
 The v45 commit message records these constraints:
@@ -686,10 +649,6 @@ sequenceDiagram
     MCTPCore-->>Socket: mctp_local_input()
     Socket-->>Userspace: recvmsg(), recvfrom(), read()
 ```
-
-**MTU**
-
-`mctp-usb` defaults to MTU 68 with a minimum of 68 and a maximum of 251 under DSP0283 1.0 framing, whose 8-bit length includes the 4-byte USB transport header. From 7.3, an interface with subclass `0x02` uses DSP0283 1.1 packet spanning and allows up to 8187. The default stays at 68 for baseline interoperability; raise it with `mctp link set <dev> mtu <N>` once the peer supports a larger TU.
 
 #### UAPI
 

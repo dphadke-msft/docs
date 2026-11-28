@@ -4,7 +4,7 @@
 
 Follow a prompt from text to tokens to an answer, and see what the accelerator must compute, move, and store along the way.
 
-Related pages: [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Quality and agents](quality-and-agents.md), [Working with agents](working-with-agents.md).
+Related pages: [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Quality and agents](quality-and-agents.md), [Securing AI systems](security.md), [Working with agents](working-with-agents.md).
 
 <details markdown="1">
 <summary>Contents</summary>
@@ -42,7 +42,6 @@ Related pages: [Hardware and scaling](hardware-and-scaling.md), [Models](models.
   - [6.6 Faster decoding, disaggregated serving and structured output](#66-faster-decoding-disaggregated-serving-and-structured-output)
 - [7. Numerical precision](#7-numerical-precision)
 - [13. Reasoning models and test-time compute](#13-reasoning-models-and-test-time-compute)
-- [15. Safety, security and alignment](#15-safety-security-and-alignment)
 - [17. Implications for platform and firmware engineering](#17-implications-for-platform-and-firmware-engineering)
 - [18. Conclusion](#18-conclusion)
 - [Appendix A. Worked examples](#appendix-a-worked-examples)
@@ -66,10 +65,11 @@ Adding accelerators helps only if the rack can power and cool them and the inter
 
 | Page | Read it when you want to… |
 |---|---|
-| [Basics](#3-tokens-turning-language-into-numbers) | Follow a token through training and inference (sections 1–7), then see how reasoning and safety change the picture (13 and 15). |
+| [Basics](#3-tokens-turning-language-into-numbers) | Follow a token through training and inference (sections 1–7), then see how reasoning changes the picture (13). |
 | [Hardware and scaling](hardware-and-scaling.md) | Size a system, find its bottleneck, and estimate what it costs to serve a request (8–10 and 16). |
 | [Models](models.md) | Decide what to host yourself and what to buy as a service (11); use [Appendix C](models.md#appendix-c-evaluation-of-frontier-and-open-weight-models) to build a shortlist. |
 | [Quality and agents](quality-and-agents.md) | Diagnose a wrong answer, evaluate an application, or design a tool-using workflow (12 and 14). |
+| [Securing AI systems](security.md) | Find the attack paths from prompt to accelerator, and evaluate sandboxing, isolation, and attestation (15). |
 | [Working with agents](working-with-agents.md) | Write prompts, instructions, and skills that an agent can follow, and test them ([Appendix D](working-with-agents.md#appendix-d-writing-effective-prompts-instructions-and-skills)). |
 
 Return to [platform and firmware implications](#17-implications-for-platform-and-firmware-engineering) and the [conclusion](#18-conclusion) to connect those decisions to the rack.
@@ -401,24 +401,6 @@ Intermediate tokens count even if users never see them. OpenAI bills reasoning t
 
 Some models expose a token budget; others expose an effort level. The controls differ, so measure tokens consumed and answer quality on the actual workload. A fluent reasoning chain can still be wrong (section [12.5](quality-and-agents.md#125-degradation-modes)); use a verifier or test where one is available.
 
-## 15. Safety, security and alignment
-
-*Alignment* shapes the responses a model favors. Reinforcement learning from human feedback (RLHF; section [5.5](#55-the-training-pipeline)) uses human rankings of outputs (Ouyang et al., 2022) [65]. In Constitutional AI (Bai et al., 2022) [66], the model critiques and revises responses against written principles, and training uses AI-generated preferences. Neither approach enforces an application's permissions.
-
-A *jailbreak* tries to make the model disregard its safety training. *Prompt injection* tries to redirect an application through text the model processes. In direct injection, the instructions come from the user's prompt. In indirect injection, they arrive through a document, web page, email, or tool result.
-
-The OWASP Top 10 for LLM Applications (2025) lists prompt injection as LLM01 [63] and *excessive agency* as LLM06 [64]. Excessive agency means giving a model more tools, permissions, or autonomy than the task requires. A better prompt cannot reliably separate instructions from untrusted data or substitute for access control.
-
-The dependable controls therefore sit outside the model:
-
-- **Least privilege.** Give each agent and tool only the identities, scopes, and data it needs, and prefer read-only tools.
-- **Enforce in code.** Validate tool arguments and outputs against schemas, and authorize actions in the host, not by asking the model.
-- **Isolate untrusted content.** Keep retrieved and tool-provided text separate from instructions, and do not let it trigger sensitive actions unaided.
-- **Require human approval** for consequential or irreversible operations such as writes, deletions, payments, and firmware or configuration changes.
-- **Log actions and set rate limits** to detect unexpected behavior and bound its impact.
-
-The Model Context Protocol (MCP) connects applications to tool servers. Its security guidance calls for explicit user consent controls and caution with tool descriptions from untrusted servers. Guardrail models and content filters can flag problems, but they can miss them. For the corresponding controls on model files and hardware, see section [11.4](models.md#114-security-and-supply-chain-of-model-weights) on the model supply chain and section [17](#17-implications-for-platform-and-firmware-engineering) on component attestation.
-
 ## 17. Implications for platform and firmware engineering
 
 A training job may span a rack or a pod of connected racks. A fault on one device can hold up the whole job. A late health signal from a baseboard management controller (BMC) or rack manager can therefore waste time on healthy accelerators too. The table connects these shared failure and performance limits to firmware decisions.
@@ -429,8 +411,8 @@ A training job may span a rack or a pod of connected racks. A fault on one devic
 | Rack-scale systems use liquid cooling (45°C inlet water on Vera Rubin NVL72) | Use coolant telemetry and leak detection to trigger firmware throttling. Report cooling faults to the job scheduler. | 9.4 |
 | Fleet workloads encounter silent data corruption (SDC), memory errors, and link errors | Run in-field self-tests without taking devices offline. Report error-correction, link, and SDC telemetry (for example, using PLDM over MCTP) to isolate failed components quickly. | 9.4, 12.4 |
 | A large scale-up domain is a large failure domain | Isolate faults, substitute spares, and reconfigure NVLink or Google's inter-chip interconnect (ICI). Feed device health to the scheduler. | 10.2, 10.5 |
-| Accelerators carry their own roots of trust | Verify measurements of CPU, GPU or TPU, network interface, and data processing unit (DPU) firmware before a node joins a job. Use SPDM (Security Protocol and Data Model) over PCIe Data Object Exchange (DOE). | 8.3, 11.4 |
-| Model weights are opaque third-party artifacts | Hash, sign, and inventory model checkpoints as you would firmware images. Reject executable formats. Include weight measurements in attestation evidence for confidential inference. | 11.4 |
+| Accelerators carry their own roots of trust | Verify measurements of CPU, GPU or TPU, network interface, and data processing unit (DPU) firmware before a node joins a job. Use SPDM (Security Protocol and Data Model) over PCIe Data Object Exchange (DOE). | [15.7](security.md#157-accelerators-and-platform-isolation-attestation-and-firmware), 11.4 |
+| Model weights are opaque third-party artifacts | Hash, sign, and inventory model checkpoints as you would firmware images. Reject executable formats. Include weight measurements in attestation evidence for confidential inference. | 11.4, [15.7](security.md#157-accelerators-and-platform-isolation-attestation-and-firmware) |
 | Correctness depends on the exact serving configuration | Pin firmware, driver, runtime, and kernel versions together with the model; provide deterministic test modes for regression checks | 12.4, 12.6 |
 | Communication across servers can dominate large jobs | Manage remote direct memory access (RDMA) congestion and link health. Place jobs with network topology in mind. | 10.3, 10.5 |
 
@@ -485,10 +467,15 @@ To diagnose a slow request, first ask **where the time goes**. A long wait befor
 | TTFT / TPOT | Time to first token / time per output token |
 | RAS | Reliability, availability, and serviceability |
 | SDC | Silent data corruption: wrong results produced without any error being reported |
-| SPDM | Security Protocol and Data Model: DMTF standard for device authentication and measurement |
+| SPDM | Security Protocol and Data Model: DMTF standard for device authentication and measurement (section [15.7](security.md#157-accelerators-and-platform-isolation-attestation-and-firmware)) |
 | Open-weight model | A model whose trained parameters are published for download under a license, without necessarily publishing training data or code |
 | Hallucination | A fluent, confident output that is false or unsupported by the input |
-| Prompt injection | An attempt to redirect an application through instructions in a prompt or in untrusted content the model reads |
+| Prompt injection | An attempt to redirect an application through instructions in a prompt or in untrusted content the model reads (section [15.3](security.md#153-applications-and-agents-prompt-injection-and-excessive-agency)) |
+| Jailbreak | An attempt to make a model disregard its safety training |
+| Excessive agency | An application that gives a model more functionality, permissions, or autonomy than the task needs |
+| Sandbox | An environment that limits what code can read, write, or reach, enforced from outside the process |
+| Confidential computing | Hardware protection of code and data while in use, even from the host |
+| Attestation | Evidence, checked by a verifier, of what hardware and software a node is running |
 | Model collapse | Loss of distributional diversity when models are trained on model-generated data |
 | Speculative decoding | A draft model proposes tokens that the large model verifies in one pass |
 | State-space model (SSM) | A sequence model with a fixed-size recurrent state instead of a growing KV cache |
@@ -549,13 +536,5 @@ To diagnose a slow request, first ask **where the time goes**. A long wait befor
 [58] Snell et al., "Scaling LLM Test-Time Compute Optimally can be More Effective than Scaling Model Parameters," 2024. <https://arxiv.org/abs/2408.03314>
 
 [59] OpenAI, "Learning to Reason with LLMs," September 2024. <https://openai.com/index/learning-to-reason-with-llms/>
-
-[63] OWASP, "LLM01:2025 Prompt Injection," OWASP Top 10 for LLM Applications 2025. <https://genai.owasp.org/llmrisk/llm01-prompt-injection/>
-
-[64] OWASP, "LLM06:2025 Excessive Agency," OWASP Top 10 for LLM Applications 2025. <https://genai.owasp.org/llmrisk/llm062025-excessive-agency/>
-
-[65] Ouyang et al., "Training language models to follow instructions with human feedback" (InstructGPT), 2022. <https://arxiv.org/abs/2203.02155>
-
-[66] Bai et al., "Constitutional AI: Harmlessness from AI Feedback," 2022. <https://arxiv.org/abs/2212.08073>
 
 [69] OpenAI, "Reasoning models" guide (reasoning tokens are billed as output tokens). <https://platform.openai.com/docs/guides/reasoning>

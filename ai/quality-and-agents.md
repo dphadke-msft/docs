@@ -4,7 +4,7 @@
 
 When an answer is wrong, first check what the model saw. Then check what changed between the last good run and the failing one. For an agent, that comparison includes tool requests and results, not just the final answer.
 
-Related pages: [AI fundamentals](basics.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Working with agents](working-with-agents.md), [glossary](basics.md#appendix-b-glossary).
+Related pages: [AI fundamentals](basics.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Securing AI systems](security.md), [Working with agents](working-with-agents.md), [glossary](basics.md#appendix-b-glossary).
 
 <details markdown="1">
 <summary>Contents</summary>
@@ -76,7 +76,7 @@ Post-training can reward the wrong behavior. A model can earn a high score with 
 
 **Evidence placement.** In “Lost in the Middle,” Liu et al. (TACL 2024) [23] moved the relevant passage within a long input. On the models tested, performance was often highest at the beginning or end and lowest in the middle, even for long-context models. In one multi-document question-answering test, GPT-3.5-Turbo did worse with the answer in the middle than with no documents at all (56.1% closed-book accuracy). A context window tells you what fits, not what the model will use. Test a few well-ranked passages before adding more.
 
-**Untrusted text.** A model can mistake instructions inside a retrieved document, web page, or email for instructions from the user. This is *prompt injection*. Keep tool results distinct from trusted instructions, and enforce action limits in the host rather than relying on the model to ignore misleading text.
+**Untrusted text.** Instructions inside a retrieved document, web page, or email can change an answer. Section [15.3](security.md#153-applications-and-agents-prompt-injection-and-excessive-agency) explains this *prompt injection* and the controls that do not depend on the model.
 
 **Multi-step reliability.** Suppose a task requires every step to succeed. If all `n` steps succeed independently with the same probability `p`, then:
 
@@ -112,7 +112,7 @@ Hardware can also return a wrong number without signaling an error. Silent corru
 | Catastrophic forgetting | Fine-tuning overwrites general capabilities | Target task improves while others regress | Parameter-efficient tuning; replay of general data; broad regression tests |
 | Model collapse | Training on model-generated data over generations | Loss of diversity; rare cases disappear | Track data provenance; preserve human-generated data |
 | Reward over-optimization | The policy exploits flaws in the reward model | Sycophancy; plausible but wrong answers | Verifiable rewards; held-out human evaluation |
-| Injection and poisoning | Malicious instructions in inputs or training data | Ignored instructions, data leakage, trigger-based behavior | Isolate untrusted content; least-privilege tools; provenance controls |
+| Injection and poisoning | Malicious instructions in inputs or training data | Ignored instructions, data leakage, trigger-based behavior | Controls in section [15.3](security.md#153-applications-and-agents-prompt-injection-and-excessive-agency); provenance checks in section [11.4](models.md#114-security-and-supply-chain-of-model-weights) |
 | Serving nondeterminism | Batch-dependent floating-point reduction order | Different answers to the same prompt at temperature 0 | Batch-invariant kernels for testing; tolerance-based tests |
 | Hardware faults | Silent data corruption; failing HBM or links | Rare, irreproducible wrong outputs | Fleet screening, in-field self-test, error telemetry |
 
@@ -122,7 +122,7 @@ A stable service name does not guarantee stable behavior. Chen, Zaharia, and Zou
 
 ### 12.6 Measuring and controlling quality
 
-1. **Capture a failing case.** Record the expected answer and the rendered request, including retrieved passages. Pin the model version or checkpoint hash, tokenizer, chat template, precision, and runtime version. Record the decoding settings so you can replay the request.
+1. **Capture a failing case.** Record the expected answer and the rendered request, including retrieved passages. Pin the model version or checkpoint hash, tokenizer, chat template, precision, and runtime version. Record the decoding settings so you can replay the request. Stored requests can contain sensitive data, so apply your retention and access rules first (section [15.6](security.md#156-serving-tenant-isolation-and-data-leakage)).
 2. **Isolate the change.** Replay the same input on the last good configuration and the deployed one. For the outdated setting in the opening example, first check whether the current manual reached the prompt. If not, supply the correct passage and retry. If it was already there, hold the passage fixed and test its placement. Change one thing at a time; use deterministic decoding and batch-invariant kernels where available to separate regressions from run-to-run variation.
 3. **Test the fix beyond that case.** Run real inputs with known answers against the exact release configuration. Include several equivalent prompt formats and report the score range. Count correct answers, errors, and abstentions separately. For factual lookups, check whether the cited passage actually supports the answer.
 4. **Watch production.** Treat a change to any pinned component as a release and rerun the regression set. Monitor the input mix, refusal rate, output length, and user corrections. When a signal shifts, sample answers for human review before concluding that quality fell.
@@ -162,11 +162,11 @@ Three kinds of text reach the model before it acts. Each one is context, so each
 
 The three differ in when the text enters the context and who decides. Instructions are usually always present. The model chooses a skill from its description. A tool result arrives only when the model requests the tool. When an agent behaves unexpectedly, check which of these entered the context before you change the model or rewrite the prompt.
 
-Instructions guide the model but do not enforce anything. A model can ignore a rule. A skill can list tools as pre-approved, but the specification marks that field experimental, and the host decides what actually runs. Enforce limits in the host (section [15](basics.md#15-safety-security-and-alignment)). For how to write each kind of text, see [Appendix D](working-with-agents.md#appendix-d-writing-effective-prompts-instructions-and-skills).
+Instructions guide the model but do not enforce anything. A model can ignore a rule. A skill can list tools as pre-approved, but the specification marks that field experimental, and the host decides what actually runs. Enforce limits in the host (section [15.3](security.md#153-applications-and-agents-prompt-injection-and-excessive-agency)). For how to write each kind of text, see [Appendix D](working-with-agents.md#appendix-d-writing-effective-prompts-instructions-and-skills).
 
 ### 14.5 Limits, permissions and checkpoints
 
-Keep the host’s permissions independent of retrieved text. A read-only lookup needs no write tool, and instructions found in a manual cannot authorize another action (section [15](basics.md#15-safety-security-and-alignment)). For longer workflows, verify results at checkpoints before passing them to the next step. To diagnose a change in behavior, compare those intermediate results with a baseline (section [12.5](#125-degradation-modes)).
+Keep the host’s permissions independent of retrieved text (section [15.3](security.md#153-applications-and-agents-prompt-injection-and-excessive-agency) works through this lookup). For longer workflows, verify results at checkpoints before passing them to the next step. To diagnose a change in behavior, compare those intermediate results with a baseline (section [12.5](#125-degradation-modes)).
 
 ## References
 

@@ -4,7 +4,7 @@
 
 Use section 11 to decide whether you need the weights or can use a hosted API. Appendix C compares specific releases, prices and benchmark results as of November 26, 2026.
 
-Related pages: [AI fundamentals](basics.md), [Hardware and scaling](hardware-and-scaling.md), [Quality and agents](quality-and-agents.md), [Working with agents](working-with-agents.md), [glossary](basics.md#appendix-b-glossary).
+Related pages: [AI fundamentals](basics.md), [Hardware and scaling](hardware-and-scaling.md), [Quality and agents](quality-and-agents.md), [Securing AI systems](security.md), [Working with agents](working-with-agents.md), [glossary](basics.md#appendix-b-glossary).
 
 <details markdown="1">
 <summary>Contents</summary>
@@ -82,7 +82,7 @@ Treat a downloaded checkpoint like a third-party firmware image: inspection alon
 - **Check the format before loading.** Python pickle checkpoints can execute code when loaded. Refuse executable formats from untrusted sources; prefer tensor-only formats such as safetensors.
 - **Test behavior.** Poisoned training data or deliberate fine-tuning can produce a backdoor that responds only to particular inputs. Passing standard benchmarks does not rule it out.
 
-Inventory model versions and licenses in an AI bill of materials, isolate the inference runtime, and evaluate the checkpoint on your own test sets before deployment. For a closed model, the provider controls the supply chain. Contracts govern that trust; confidential-computing services can also attest the serving stack.
+Inventory model versions and licenses in an AI bill of materials, isolate the inference runtime, and evaluate the checkpoint on your own test sets before deployment. For a closed model, the provider controls the supply chain. Contracts govern that trust. Section [15.7](security.md#157-accelerators-and-platform-isolation-attestation-and-firmware) explains how confidential computing and attestation can verify the serving stack.
 
 ## Appendix C. Evaluation of frontier and open-weight models
 

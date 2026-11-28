@@ -15,6 +15,7 @@ nav:
   - Hardware and scaling: hardware-and-scaling.md
   - Models: models.md
   - Quality and agents: quality-and-agents.md
+  - Securing AI systems: security.md
   - Working with agents: working-with-agents.md
 validation:
   links:

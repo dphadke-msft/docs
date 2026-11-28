@@ -4,7 +4,7 @@
 
 Write the text an agent reads before it acts, and test whether it works.
 
-Related pages: [AI fundamentals](basics.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Quality and agents](quality-and-agents.md), [glossary](basics.md#appendix-b-glossary).
+Related pages: [AI fundamentals](basics.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Quality and agents](quality-and-agents.md), [Securing AI systems](security.md), [glossary](basics.md#appendix-b-glossary).
 
 <details markdown="1">
 <summary>Contents</summary>
@@ -42,7 +42,7 @@ A prompt is the request for one task. Apply these steps in order.
 2. **Give the reason behind a constraint.** "Never use ellipses" is a rule. "A text-to-speech engine will read this aloud and cannot pronounce ellipses" is a rule with a reason, and the model can apply the reason to cases you did not list [78].
 3. **Number the steps when order or completeness matters.** Use a plain list for anything else [78].
 4. **Show examples.** Anthropic recommends three to five that are relevant to the real task and varied enough that the model does not copy an unintended pattern. Mark them so the model can tell them from instructions [78].
-5. **Separate instructions from data.** Put documents, tool results, and user input in clearly labeled blocks [78]. Labels help the model read the prompt. They do not make untrusted text safe (section [15](basics.md#15-safety-security-and-alignment)).
+5. **Separate instructions from data.** Put documents, tool results, and user input in clearly labeled blocks [78]. Labels help the model read the prompt. They do not make untrusted text safe (section [15.3](security.md#153-applications-and-agents-prompt-injection-and-excessive-agency)).
 6. **Retest when the model changes.** A technique measured on one model may not hold on another [78], and equivalent formats can change results (section [12.3](quality-and-agents.md#123-input-time-determinants-prompt-and-context)).
 
 ### D.3 Write repository instructions
@@ -69,7 +69,7 @@ Use these rules:
 - **Scope rules to the files they govern.** GitHub supports path-specific instruction files in addition to a repository-wide file. For `AGENTS.md`, the nearest file in the directory tree takes precedence [76].
 - **Prefer scripts to prose.** GitHub's example guidelines include "use scripts to perform actions when available" [79]. For a rule that a linter already enforces, name the lint command instead of restating the rule.
 - **Ship an imperfect file and revise it.** GitHub's advice is that an imperfect file delivers more than none, and that the file should change over time like documentation [79].
-- **Keep secrets out.** The file is read by the model and stored with the repository.
+- **Keep secrets out.** The file is read by the model and stored with the repository (section [15.2](security.md#152-model-alignment-jailbreaks-and-poisoning)).
 
 ### D.4 Write a skill
 

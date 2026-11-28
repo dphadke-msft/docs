@@ -1,7 +1,9 @@
 site_name: AI for platform engineers
 site_url: https://dphadke-msft.github.io/docs/
 docs_dir: ai
-theme: readthedocs
+theme:
+  name: mkdocs
+  color_mode: auto
 nav:
   - Start here: README.md
   - AI fundamentals: basics.md

@@ -4,18 +4,12 @@
 
 Follow a prompt from text to tokens to an answer, and see what the accelerator must compute, move, and store along the way.
 
-Related pages: [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Quality and agents](quality-and-agents.md), [Securing AI systems](security.md), [Observing AI systems](observability.md), [Working with agents](working-with-agents.md).
+Related pages: [History of AI](history.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Quality and agents](quality-and-agents.md), [Securing AI systems](security.md), [Observing AI systems](observability.md), [Working with agents](working-with-agents.md).
 
 <details markdown="1">
 <summary>Contents</summary>
 
 - [1. Introduction and scope](#1-introduction-and-scope)
-- [2. A short chronicle of AI](#2-a-short-chronicle-of-ai)
-  - [2.1 Foundations (1943 to 1969)](#21-foundations-1943-to-1969)
-  - [2.2 Symbolic AI, backpropagation and the long middle (1970 to 2005)](#22-symbolic-ai-backpropagation-and-the-long-middle-1970-to-2005)
-  - [2.3 The deep learning era (2006 to 2016)](#23-the-deep-learning-era-2006-to-2016)
-  - [2.4 Transformers and scale (2017 to 2022)](#24-transformers-and-scale-2017-to-2022)
-  - [2.5 The generative AI build-out (2023 to 2026)](#25-the-generative-ai-build-out-2023-to-2026)
 - [3. Tokens: turning language into numbers](#3-tokens-turning-language-into-numbers)
   - [3.1 Tokenization](#31-tokenization)
   - [3.2 Embeddings](#32-embeddings)
@@ -47,6 +41,7 @@ Related pages: [Hardware and scaling](hardware-and-scaling.md), [Models](models.
 - [Appendix A. Worked examples](#appendix-a-worked-examples)
 - [Appendix B. Glossary](#appendix-b-glossary)
 - [References](#references)
+- [References](#references)
 
 </details>
 
@@ -65,7 +60,8 @@ Adding accelerators helps only if the rack can power and cool them and the inter
 
 | Page | Read it when you want to… |
 |---|---|
-| [Basics](#3-tokens-turning-language-into-numbers) | Follow a token through training and inference (sections 1–7), then see how reasoning changes the picture (13). |
+| [Basics](#3-tokens-turning-language-into-numbers) | Follow a token through training and inference (sections 1 and 3–7), then see how reasoning changes the picture (13). |
+| [History of AI](history.md) | Read optional background on how methods, data, and hardware led to today's models (section 2). |
 | [Hardware and scaling](hardware-and-scaling.md) | Size a system, find its bottleneck, and estimate what it costs to serve a request (8–10 and 16). |
 | [Models](models.md) | Decide what to host yourself and what to buy as a service (11); use [Appendix C](models.md#appendix-c-evaluation-of-frontier-and-open-weight-models) to build a shortlist. |
 | [Quality and agents](quality-and-agents.md) | Diagnose a wrong answer, evaluate an application, or design a tool-using workflow (12 and 14). |
@@ -76,70 +72,6 @@ Adding accelerators helps only if the rack can power and cool them and the inter
 Return to [platform and firmware implications](#17-implications-for-platform-and-firmware-engineering) and the [conclusion](#18-conclusion) to connect those decisions to the rack. Then read [section 19](observability.md#19-observability-for-ai-systems) to learn which signals prove those decisions worked.
 
 Unless noted, hardware figures are vendor-published peaks, not sustained rates. Well-tuned training usually delivers 30% to 60% of peak; latency-bound inference can deliver far less. The worked examples are estimates, not measurements. Product and benchmark details reflect November 2026.
-
-## 2. A short chronicle of AI
-
-Three developments recur in this history: a method that works, data to train it on, and hardware that can run it. When progress fell short of expectations, interest and funding declined; these periods became known as “AI winters.”
-
-### 2.1 Foundations (1943 to 1969)
-
-In 1943, McCulloch and Pitts modeled a neuron as a logic unit that fires when its input crosses a threshold. Shannon's information theory (1948) supplied measures of uncertainty still used to score language models. The 1956 Dartmouth workshop gave artificial intelligence its name.
-
-Rosenblatt built the perceptron, an early trainable network, in hardware in 1958. In 1969, Minsky and Papert showed a limit of a single layer: it cannot represent exclusive OR (XOR). Funding shifted toward systems based on explicit rules.
-
-### 2.2 Symbolic AI, backpropagation and the long middle (1970 to 2005)
-
-Expert systems encoded human knowledge as rules. They dominated the 1970s and 1980s, but their brittleness contributed to the second AI winter.
-
-Neural networks offered a different approach: learn from examples. Backpropagation, popularized in 1986 [4], calculated how each weight contributed to prediction error. The universal approximation theorem (1989) established what a network could represent in principle. LeCun's convolutional networks (1989) recognized patterns in images; long short-term memory (LSTM) networks (1997) retained information across a sequence. In 2003, Bengio's language model learned numerical representations of words while predicting the next word.
-
-### 2.3 The deep learning era (2006 to 2016)
-
-[CUDA](hardware-and-scaling.md#81-why-ai-needs-accelerators) (2007) made NVIDIA GPUs easier to program for general-purpose work. ImageNet (2009) supplied a large set of labeled images. AlexNet (2012) [5] brought the two together: trained on two consumer GPUs, it won the ImageNet challenge by a wide margin.
-
-By 2015, researchers were using word embeddings, sequence-to-sequence models, attention, the Adam optimizer, and residual networks. That year Google deployed its first tensor processing unit (TPU), a chip designed for matrix arithmetic, for inference.
-
-### 2.4 Transformers and scale (2017 to 2022)
-
-The transformer (2017) [1] replaced a sequential calculation with *attention*: each position can combine information from other positions. During training, many positions can be processed together on matrix hardware such as the V100's Tensor Cores.
-
-GPT and BERT (2018) established a pattern: train a general model first, then adapt it. Megatron-LM and ZeRO (2019) helped distribute training across devices. GPT-3 (2020) demonstrated the benefits of scale, and Kaplan et al. [2] measured how prediction error changed with scale.
-
-In 2022, Chinchilla [3] revised the balance of model size and training data for a fixed compute budget. FlashAttention [8] reduced memory traffic during attention. Reinforcement learning from human feedback (RLHF) [10] used preferences over responses to train instruction-following models such as those behind ChatGPT.
-
-### 2.5 The generative AI build-out (2023 to 2026)
-
-From 2023, GPT-4 and open-weight models such as Llama brought LLMs into wider use. Open-weight means the trained parameters are available to download under a license.
-
-Servers began allocating the *key/value (KV) cache* in pages: this cache stores information from earlier tokens so the model need not recompute it [9]. Mixture-of-experts (MoE) models saved arithmetic by using only a subset of their component networks, or *experts*, for each token. From 2024, reasoning models spent more compute per answer, shifting more work to inference.
-
-Hardware also grew beyond a single server. GB200 NVL72 connects 72 GPUs through NVLink in a liquid-cooled rack. Google's Ironwood TPU reached general availability in March 2026. The first Vera Rubin NVL72 systems began reaching general availability in the fourth quarter of 2026.
-
-| **Year** | **Milestone** | **Why it mattered** |
-|----|----|----|
-| 1943 | McCulloch-Pitts neuron | First mathematical model of a neuron as a logic unit |
-| 1948 | Shannon's information theory | Entropy and bits; the basis of cross-entropy loss and perplexity |
-| 1950 | Turing, "Computing Machinery and Intelligence" | Framed the question of machine intelligence |
-| 1956 | Dartmouth workshop | Coined the term "artificial intelligence" |
-| 1958 | Rosenblatt's perceptron | First trainable neural network, built in hardware |
-| 1969 | Minsky and Papert, "Perceptrons" | Exposed single-layer limits; contributed to the first AI winter |
-| 1986 | Backpropagation popularized | Made multi-layer networks trainable |
-| 1989 | Universal approximation theorem; LeCun's CNN | Theoretical expressiveness; practical convolutional networks |
-| 1997 | LSTM | Long-range memory in recurrent networks |
-| 2003 | Neural probabilistic language model | Learned embeddings plus next-word prediction |
-| 2007 | CUDA | Easier general-purpose programming on NVIDIA GPUs |
-| 2009 | ImageNet | Large labeled dataset for benchmarking |
-| 2012 | AlexNet | GPU-trained deep CNN wins ImageNet; deep learning era begins |
-| 2014 | Seq2seq, attention, Adam | Core building blocks of modern language models |
-| 2015 | ResNet; first TPU deployed | Very deep networks; first AI-specific datacenter ASIC |
-| 2017 | Transformer; V100 Tensor Cores | Parallel attention architecture meets matrix hardware |
-| 2018 | GPT, BERT | Pre-train then adapt becomes the dominant paradigm |
-| 2020 | GPT-3; scaling laws; A100 | Capability as a predictable function of scale |
-| 2022 | Chinchilla; FlashAttention; RLHF; ChatGPT | Compute-optimal training, efficient attention, mass adoption |
-| 2023 | GPT-4; open-weight models; paged KV cache; MoE | LLMs become a platform; serving efficiency matters |
-| 2024 | Reasoning models; Blackwell announced | Test-time compute; rack-scale NVLink domains |
-| 2025 | GB200 NVL72 deployments; Ironwood unveiled | Rack and pod become the unit of compute |
-| 2026 | Ironwood GA; Vera Rubin ramp | Fourth-generation high-bandwidth memory (HBM4), 9,216-chip TPU superpods, agentic inference at scale |
 
 ## 3. Tokens: turning language into numbers
 
@@ -283,7 +215,7 @@ A training pipeline can include these stages:
 
 3. **Teach instruction following.** Supervised fine-tuning (SFT) trains on curated pairs of instructions and responses.
 
-4. **Learn preferences.** RLHF can train a reward model from ranked answers, then optimize for that reward with proximal policy optimization (PPO). Direct preference optimization (DPO) trains on preference pairs without a separate reward model.
+4. **Learn preferences.** Reinforcement learning from human feedback (RLHF) can train a reward model from ranked answers, then optimize for that reward with proximal policy optimization (PPO). Direct preference optimization (DPO) trains on preference pairs without a separate reward model.
 
 5. **Reward verifiable results.** Unit tests, math checkers, and tool outcomes can score a response. Since 2024, such rewards have played a major role in training models to reason and use tools.
 
@@ -373,7 +305,7 @@ DistServe (Zhong et al., 2024) [55] reported higher *goodput*: more requests ser
 
 ## 7. Numerical precision
 
-Numerical precision sets a trade-off between bytes moved and information retained. Halving the bits per stored weight halves the bytes needed for those weights, apart from scaling metadata. Lower-precision formats can also run faster: on Rubin, peak dense FP8 throughput is roughly 4× BF16. That is a hardware peak, not a promise of 4× application speed. Check output quality when changing precision: rounding can change which token the model selects.
+Numerical precision sets a trade-off between bytes moved and information retained. Halving the bits per stored weight halves the bytes needed for those weights, apart from scaling metadata. Lower-precision formats can also run faster: on NVIDIA's Rubin GPU, peak dense FP8 throughput is roughly 4× BF16. That is a hardware peak, not a promise of 4× application speed. Check output quality when changing precision: rounding can change which token the model selects.
 
 | **Format** | **Sign / exponent / mantissa bits** | **Typical use** |
 |----|----|----|
@@ -386,7 +318,7 @@ Numerical precision sets a trade-off between bytes moved and information retaine
 | FP4 E2M1 (MXFP4, NVFP4) | 1 / 2 / 1 | Inference and, increasingly, training, with per-block scale factors |
 | INT8 / INT4 | Integer with scale | Weight-only and activation quantization for inference |
 
-In a floating-point number, the exponent sets the range and the mantissa sets the precision within that range. BF16, popularized by Google's TPU v2, keeps FP32's exponent range with fewer precision bits. It typically avoids the loss scaling needed during FP16 training.
+In a floating-point number, the exponent sets the range and the mantissa sets the precision within that range. BF16, popularized by Google's tensor processing unit (TPU) v2, keeps FP32's exponent range with fewer precision bits. It typically avoids the loss scaling needed during FP16 training.
 
 FP8 and FP4 use scale factors so a narrow format can represent the values in a tensor or block. Microscaling (MX) formats share one scale across 32 values. NVIDIA's NVFP4 uses an FP8 scale per 16 values for finer control. Tensor cores typically accumulate intermediate sums at higher precision, often FP32.
 
@@ -409,9 +341,9 @@ A training job may span a rack or a pod of connected racks. A fault on one devic
 | **Finding** | **Platform and firmware action** | **Section** |
 |----|----|----|
 | Synchronous jobs create megawatt-scale load swings within seconds | Set rack and row power caps that respond on the timescale of the swing. Expose power modes and telemetry through the BMC and rack manager (for example, via Redfish). | 9.4, [19.3](observability.md#193-signals-by-layer) |
-| Rack-scale systems use liquid cooling (45°C inlet water on Vera Rubin NVL72) | Use coolant telemetry and leak detection to trigger firmware throttling. Report cooling faults to the job scheduler. | 9.4, [19.3](observability.md#193-signals-by-layer) |
+| Rack-scale systems use liquid cooling (45°C inlet water on NVIDIA's Vera Rubin NVL72, a 72-GPU rack) | Use coolant telemetry and leak detection to trigger firmware throttling. Report cooling faults to the job scheduler. | 9.4, [19.3](observability.md#193-signals-by-layer) |
 | Fleet workloads encounter silent data corruption (SDC), memory errors, and link errors | Run in-field self-tests without taking devices offline. Report error-correction, link, and SDC telemetry (for example, using PLDM over MCTP) to isolate failed components quickly. | 9.4, 12.4, [19.3](observability.md#193-signals-by-layer) |
-| A large scale-up domain is a large failure domain | Isolate faults, substitute spares, and reconfigure NVLink or Google's inter-chip interconnect (ICI). Feed device health to the scheduler. | 10.2, 10.5 |
+| A large scale-up domain is a large failure domain | Isolate faults, substitute spares, and reconfigure NVIDIA's NVLink or Google's inter-chip interconnect (ICI). Feed device health to the scheduler. | 10.2, 10.5 |
 | Accelerators carry their own roots of trust | Verify measurements of CPU, GPU or TPU, network interface, and data processing unit (DPU) firmware before a node joins a job. Use SPDM (Security Protocol and Data Model) over PCIe Data Object Exchange (DOE). | [15.7](security.md#157-accelerators-and-platform-isolation-attestation-and-firmware), 11.4 |
 | Model weights are opaque third-party artifacts | Hash, sign, and inventory model checkpoints as you would firmware images. Reject executable formats. Include weight measurements in attestation evidence for confidential inference. | 11.4, [15.7](security.md#157-accelerators-and-platform-isolation-attestation-and-firmware) |
 | Correctness depends on the exact serving configuration | Pin firmware, driver, runtime, and kernel versions together with the model; provide deterministic test modes for regression checks | 12.4, 12.6 |
@@ -492,22 +424,6 @@ To diagnose a slow request, first ask **where the time goes**. A long wait befor
 | Batch invariance | Property of a kernel whose result for one request does not depend on the rest of the batch |
 
 ## References
-
-[1] Vaswani et al., "Attention Is All You Need," NeurIPS 2017. <https://arxiv.org/abs/1706.03762>
-
-[2] Kaplan et al., "Scaling Laws for Neural Language Models," 2020. <https://arxiv.org/abs/2001.08361>
-
-[3] Hoffmann et al., "Training Compute-Optimal Large Language Models" (Chinchilla), 2022. <https://arxiv.org/abs/2203.15556>
-
-[4] Rumelhart, Hinton, and Williams, "Learning representations by back-propagating errors," Nature, 1986. <https://doi.org/10.1038/323533a0>
-
-[5] Krizhevsky, Sutskever, and Hinton, "ImageNet Classification with Deep Convolutional Neural Networks," NeurIPS 2012. <https://papers.nips.cc/paper/2012/hash/c399862d3b9d6b76c8436e924a68c45b-Abstract.html>
-
-[8] Dao et al., "FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness," 2022. <https://arxiv.org/abs/2205.14135>
-
-[9] Kwon et al., "Efficient Memory Management for Large Language Model Serving with PagedAttention," 2023. <https://arxiv.org/abs/2309.06180>
-
-[10] Ouyang et al., "Training language models to follow instructions with human feedback," 2022. <https://arxiv.org/abs/2203.02155>
 
 [44] Gu and Dao, "Mamba: Linear-Time Sequence Modeling with Selective State Spaces," 2023. <https://arxiv.org/abs/2312.00752>
 

@@ -1,6 +1,6 @@
 # AI for platform engineers
 
-Start with [AI fundamentals](basics.md) to see how a model learns from tokens and generates an answer one token at a time.
+Start with [AI fundamentals](basics.md) to see how a model learns from tokens and generates an answer one token at a time. For optional background, read the [History of AI](history.md).
 
 The other chapters answer six practical questions:
 

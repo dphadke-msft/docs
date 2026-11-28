@@ -12,6 +12,7 @@ markdown_extensions:
 nav:
   - Start here: README.md
   - AI fundamentals: basics.md
+  - History of AI: history.md
   - Hardware and scaling: hardware-and-scaling.md
   - Models: models.md
   - Quality and agents: quality-and-agents.md

@@ -6,7 +6,8 @@ Use section 11 to decide whether you need the weights or can use a hosted API. A
 
 Related pages: [AI fundamentals](basics.md), [Hardware and scaling](hardware-and-scaling.md), [Quality and agents](quality-and-agents.md), [Working with agents](working-with-agents.md), [glossary](basics.md#appendix-b-glossary).
 
-## Contents
+<details markdown="1">
+<summary>Contents</summary>
 
 - [11. Open-weight versus closed models](#11-open-weight-versus-closed-models)
   - [11.1 Closed, open-weight and open-source](#111-closed-open-weight-and-open-source)
@@ -19,6 +20,8 @@ Related pages: [AI fundamentals](basics.md), [Hardware and scaling](hardware-and
   - [3. Open-weight models](#3-open-weight-models)
   - [4. Suggested model choices by use case](#4-suggested-model-choices-by-use-case)
 - [References](#references)
+
+</details>
 
 ## 11. Open-weight versus closed models
 

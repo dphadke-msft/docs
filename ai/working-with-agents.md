@@ -6,7 +6,8 @@ Write the text an agent reads before it acts, and test whether it works.
 
 Related pages: [AI fundamentals](basics.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Quality and agents](quality-and-agents.md), [glossary](basics.md#appendix-b-glossary).
 
-## Contents
+<details markdown="1">
+<summary>Contents</summary>
 
 - [Appendix D. Writing effective prompts, instructions and skills](#appendix-d-writing-effective-prompts-instructions-and-skills)
   - [D.1 Define what good looks like](#d1-define-what-good-looks-like)
@@ -16,6 +17,8 @@ Related pages: [AI fundamentals](basics.md), [Hardware and scaling](hardware-and
   - [D.5 Test and revise](#d5-test-and-revise)
   - [D.6 Fix common failures](#d6-fix-common-failures)
 - [References](#references)
+
+</details>
 
 ## Appendix D. Writing effective prompts, instructions and skills
 

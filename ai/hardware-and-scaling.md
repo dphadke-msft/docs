@@ -6,7 +6,8 @@ Connect the work a model does to accelerator limits, rack design, and energy per
 
 Related pages: [AI fundamentals](basics.md), [Models](models.md), [Quality and agents](quality-and-agents.md), [Working with agents](working-with-agents.md), [glossary](basics.md#appendix-b-glossary).
 
-## Contents
+<details markdown="1">
+<summary>Contents</summary>
 
 - [8. Hardware: GPUs, TPUs and the memory wall](#8-hardware-gpus-tpus-and-the-memory-wall)
   - [8.1 Why AI needs accelerators](#81-why-ai-needs-accelerators)
@@ -29,6 +30,8 @@ Related pages: [AI fundamentals](basics.md), [Models](models.md), [Quality and a
   - [10.6 Vertical versus horizontal at a glance](#106-vertical-versus-horizontal-at-a-glance)
 - [16. Cost and energy per token](#16-cost-and-energy-per-token)
 - [References](#references)
+
+</details>
 
 ## 8. Hardware: GPUs, TPUs and the memory wall
 

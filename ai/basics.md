@@ -6,7 +6,8 @@ Follow a prompt from text to tokens to an answer, and see what the accelerator m
 
 Related pages: [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Quality and agents](quality-and-agents.md), [Working with agents](working-with-agents.md).
 
-## Contents
+<details markdown="1">
+<summary>Contents</summary>
 
 - [1. Introduction and scope](#1-introduction-and-scope)
 - [2. A short chronicle of AI](#2-a-short-chronicle-of-ai)
@@ -47,6 +48,8 @@ Related pages: [Hardware and scaling](hardware-and-scaling.md), [Models](models.
 - [Appendix A. Worked examples](#appendix-a-worked-examples)
 - [Appendix B. Glossary](#appendix-b-glossary)
 - [References](#references)
+
+</details>
 
 ## 1. Introduction and scope
 

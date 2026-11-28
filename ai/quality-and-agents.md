@@ -6,7 +6,8 @@ When an answer is wrong, first check what the model saw. Then check what changed
 
 Related pages: [AI fundamentals](basics.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Working with agents](working-with-agents.md), [glossary](basics.md#appendix-b-glossary).
 
-## Contents
+<details markdown="1">
+<summary>Contents</summary>
 
 - [12. What model performance and correctness depend on](#12-what-model-performance-and-correctness-depend-on)
   - [12.1 The quality chain](#121-the-quality-chain)
@@ -22,6 +23,8 @@ Related pages: [AI fundamentals](basics.md), [Hardware and scaling](hardware-and
   - [14.4 Instructions, prompts and skills](#144-instructions-prompts-and-skills)
   - [14.5 Limits, permissions and checkpoints](#145-limits-permissions-and-checkpoints)
 - [References](#references)
+
+</details>
 
 ## 12. What model performance and correctness depend on
 

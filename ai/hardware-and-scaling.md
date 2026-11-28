@@ -4,7 +4,7 @@
 
 Connect the work a model does to accelerator limits, rack design, and energy per request.
 
-Related pages: [AI fundamentals](basics.md), [Models](models.md), [Quality and agents](quality-and-agents.md), [Securing AI systems](security.md), [Working with agents](working-with-agents.md), [glossary](basics.md#appendix-b-glossary).
+Related pages: [AI fundamentals](basics.md), [Models](models.md), [Quality and agents](quality-and-agents.md), [Securing AI systems](security.md), [Observing AI systems](observability.md), [Working with agents](working-with-agents.md), [glossary](basics.md#appendix-b-glossary).
 
 <details markdown="1">
 <summary>Contents</summary>
@@ -100,7 +100,7 @@ For BF16, the table gives ridge points of roughly 295 FLOPs per byte on H100, 31
 
 *Model FLOPs utilization* (MFU) divides useful model FLOPs **per second** by the hardware's peak FLOPs per second. For transformer training, estimate useful work as `6N` FLOPs per token for `N` parameters. Well-tuned training runs often report 35–55% MFU. Communication, idle pipeline stages, uneven expert loads, and restarts all reduce useful throughput. Hardware FLOPs utilization (HFU) also counts work repeated during activation checkpointing.
 
-For interactive inference, track time to first token (TTFT) and time per output token (TPOT). For capacity planning, track tokens per second per accelerator at the required latency. Larger batches often improve throughput and lower cost per token, but a user may wait longer for an answer.
+For interactive inference, track time to first token (TTFT) and time per output token (TPOT). Section [19.2](observability.md#192-latency-and-throughput-definitions) defines how to measure them. For capacity planning, track tokens per second per accelerator at the required latency. Larger batches often improve throughput and lower cost per token, but a user may wait longer for an answer.
 
 ### 9.3 Software efficiency
 
@@ -110,7 +110,7 @@ Kernel fusion keeps intermediate values in registers or SRAM instead of writing 
 
 A Vera Rubin NVL72 rack draws 156 to 227 kW depending on its power mode and uses liquid cooling with 45°C inlet water [17]. The power supply must handle changes in demand as well as a steady draw. In synchronous training, thousands of chips can switch from arithmetic to communication together. Google describes megawatt-scale load changes and power controls to manage them on Ironwood [15].
 
-Failures also reduce throughput. Online health checks and detection of silent data corruption help identify bad devices. Checkpoints and fast restarts limit the work a job must repeat.
+Failures also reduce throughput. Online health checks and detection of silent data corruption help identify bad devices. Checkpoints and fast restarts limit the work a job must repeat. Section [19.3](observability.md#193-signals-by-layer) lists the power, temperature, and error signals to collect.
 
 ## 10. Scaling: vertical versus horizontal
 
@@ -196,7 +196,7 @@ Longer prompts add prefill work. Longer answers add decode steps, including [rea
 
 For a deployed service, divide energy consumed over a representative interval by the number of tokens served in that interval. State whether you count input tokens, output tokens, or both. For cost, also account for hardware, networking, cooling, spare capacity, and facilities.
 
-Compare configurations at the same answer quality and latency target. [Batching](basics.md#63-batching-and-arithmetic-intensity) and [caching](basics.md#65-making-inference-cheaper) can reduce repeated work. [Quantization](basics.md#7-numerical-precision) and [distillation](basics.md#56-synthetic-data-and-distillation) reduce the bytes needed for model weights. [Speculative decoding and disaggregated serving](basics.md#66-faster-decoding-disaggregated-serving-and-structured-output) change how the work runs. Use [platform telemetry](#94-power-cooling-and-reliability) to see whether a change saves energy on your workload.
+Compare configurations at the same answer quality and latency target. [Batching](basics.md#63-batching-and-arithmetic-intensity) and [caching](basics.md#65-making-inference-cheaper) can reduce repeated work. [Quantization](basics.md#7-numerical-precision) and [distillation](basics.md#56-synthetic-data-and-distillation) reduce the bytes needed for model weights. [Speculative decoding and disaggregated serving](basics.md#66-faster-decoding-disaggregated-serving-and-structured-output) change how the work runs. Use [platform telemetry](observability.md#195-cost-and-energy-per-request) to see whether a change saves energy on your workload.
 
 ## References
 

@@ -4,7 +4,7 @@
 
 Use section 11 to decide whether you need the weights or can use a hosted API. Appendix C compares specific releases, prices and benchmark results as of November 26, 2026.
 
-Related pages: [AI fundamentals](basics.md), [Hardware and scaling](hardware-and-scaling.md), [Quality and agents](quality-and-agents.md), [Securing AI systems](security.md), [Working with agents](working-with-agents.md), [glossary](basics.md#appendix-b-glossary).
+Related pages: [AI fundamentals](basics.md), [Hardware and scaling](hardware-and-scaling.md), [Quality and agents](quality-and-agents.md), [Securing AI systems](security.md), [Observing AI systems](observability.md), [Working with agents](working-with-agents.md), [glossary](basics.md#appendix-b-glossary).
 
 <details markdown="1">
 <summary>Contents</summary>

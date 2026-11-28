@@ -4,7 +4,7 @@
 
 Follow a prompt from text to tokens to an answer, and see what the accelerator must compute, move, and store along the way.
 
-Related pages: [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Quality and agents](quality-and-agents.md), [Securing AI systems](security.md), [Working with agents](working-with-agents.md).
+Related pages: [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Quality and agents](quality-and-agents.md), [Securing AI systems](security.md), [Observing AI systems](observability.md), [Working with agents](working-with-agents.md).
 
 <details markdown="1">
 <summary>Contents</summary>
@@ -70,9 +70,10 @@ Adding accelerators helps only if the rack can power and cool them and the inter
 | [Models](models.md) | Decide what to host yourself and what to buy as a service (11); use [Appendix C](models.md#appendix-c-evaluation-of-frontier-and-open-weight-models) to build a shortlist. |
 | [Quality and agents](quality-and-agents.md) | Diagnose a wrong answer, evaluate an application, or design a tool-using workflow (12 and 14). |
 | [Securing AI systems](security.md) | Find the attack paths from prompt to accelerator, and evaluate sandboxing, isolation, and attestation (15). |
+| [Observing AI systems](observability.md) | Collect the signals that explain why a request was slow, wrong, expensive, or unsafe (19). |
 | [Working with agents](working-with-agents.md) | Write prompts, instructions, and skills that an agent can follow, and test them ([Appendix D](working-with-agents.md#appendix-d-writing-effective-prompts-instructions-and-skills)). |
 
-Return to [platform and firmware implications](#17-implications-for-platform-and-firmware-engineering) and the [conclusion](#18-conclusion) to connect those decisions to the rack.
+Return to [platform and firmware implications](#17-implications-for-platform-and-firmware-engineering) and the [conclusion](#18-conclusion) to connect those decisions to the rack. Then read [section 19](observability.md#19-observability-for-ai-systems) to learn which signals prove those decisions worked.
 
 Unless noted, hardware figures are vendor-published peaks, not sustained rates. Well-tuned training usually delivers 30% to 60% of peak; latency-bound inference can deliver far less. The worked examples are estimates, not measurements. Product and benchmark details reflect November 2026.
 
@@ -309,7 +310,7 @@ A smaller student needs less weight memory and may need fewer GPUs per serving r
 
 ### 6.1 Prefill and decode
 
-During *prefill*, all prompt tokens are already known. The model processes them together in a forward pass using large parallel matrix multiplications. This phase often depends more on arithmetic throughput than on memory bandwidth. It contributes to *time to first token* (TTFT), the wait before a user sees output.
+During *prefill*, all prompt tokens are already known. The model processes them together in a forward pass using large parallel matrix multiplications. This phase often depends more on arithmetic throughput than on memory bandwidth. It contributes to *time to first token* (TTFT), the wait before a user sees output (section [19.2](observability.md#192-latency-and-throughput-definitions) defines how to measure it).
 
 During *decode*, the model must generate one token before it knows the input for the next step. For one sequence in a dense 70B model using BF16, each step reads `70 × 10⁹ × 2 bytes = 140 GB` of weights.
 
@@ -407,9 +408,9 @@ A training job may span a rack or a pod of connected racks. A fault on one devic
 
 | **Finding** | **Platform and firmware action** | **Section** |
 |----|----|----|
-| Synchronous jobs create megawatt-scale load swings within seconds | Set rack and row power caps that respond on the timescale of the swing. Expose power modes and telemetry through the BMC and rack manager (for example, via Redfish). | 9.4 |
-| Rack-scale systems use liquid cooling (45°C inlet water on Vera Rubin NVL72) | Use coolant telemetry and leak detection to trigger firmware throttling. Report cooling faults to the job scheduler. | 9.4 |
-| Fleet workloads encounter silent data corruption (SDC), memory errors, and link errors | Run in-field self-tests without taking devices offline. Report error-correction, link, and SDC telemetry (for example, using PLDM over MCTP) to isolate failed components quickly. | 9.4, 12.4 |
+| Synchronous jobs create megawatt-scale load swings within seconds | Set rack and row power caps that respond on the timescale of the swing. Expose power modes and telemetry through the BMC and rack manager (for example, via Redfish). | 9.4, [19.3](observability.md#193-signals-by-layer) |
+| Rack-scale systems use liquid cooling (45°C inlet water on Vera Rubin NVL72) | Use coolant telemetry and leak detection to trigger firmware throttling. Report cooling faults to the job scheduler. | 9.4, [19.3](observability.md#193-signals-by-layer) |
+| Fleet workloads encounter silent data corruption (SDC), memory errors, and link errors | Run in-field self-tests without taking devices offline. Report error-correction, link, and SDC telemetry (for example, using PLDM over MCTP) to isolate failed components quickly. | 9.4, 12.4, [19.3](observability.md#193-signals-by-layer) |
 | A large scale-up domain is a large failure domain | Isolate faults, substitute spares, and reconfigure NVLink or Google's inter-chip interconnect (ICI). Feed device health to the scheduler. | 10.2, 10.5 |
 | Accelerators carry their own roots of trust | Verify measurements of CPU, GPU or TPU, network interface, and data processing unit (DPU) firmware before a node joins a job. Use SPDM (Security Protocol and Data Model) over PCIe Data Object Exchange (DOE). | [15.7](security.md#157-accelerators-and-platform-isolation-attestation-and-firmware), 11.4 |
 | Model weights are opaque third-party artifacts | Hash, sign, and inventory model checkpoints as you would firmware images. Reject executable formats. Include weight measurements in attestation evidence for confidential inference. | 11.4, [15.7](security.md#157-accelerators-and-platform-isolation-attestation-and-firmware) |
@@ -420,7 +421,7 @@ A power-capping or error-handling change can affect throughput or correctness ju
 
 ## 18. Conclusion
 
-To diagnose a slow request, first ask **where the time goes**. A long wait before the first token points to prompt processing or queuing. Long gaps between tokens call for a look at decode bandwidth and batching. If the server cannot admit another long request even though the weights fit, check the KV cache.
+To diagnose a slow request, first ask **where the time goes**. A long wait before the first token points to prompt processing or queuing. Long gaps between tokens call for a look at decode bandwidth and batching. If the server cannot admit another long request even though the weights fit, check the KV cache. [Section 19.4](observability.md#194-trace-one-request) shows how a trace answers this question.
 
 - **Measure the rack, not just the chip.** Correlate job throughput with power caps, cooling, and device health. One throttled or failed device can hold back its peers.
 - **Verify what ran.** Sign and inventory model weights alongside firmware. Check measurements before admitting a node to a job.
@@ -464,7 +465,10 @@ To diagnose a slow request, first ask **where the time goes**. A long wait befor
 | Pod | Many scale-up domains joined by a data-center network and operated as one system |
 | Scale-out | Growth across domains over a data-center network (InfiniBand, Ethernet) |
 | MoE | Mixture of experts: sparse models that activate a subset of parameters per token |
-| TTFT / TPOT | Time to first token / time per output token |
+| TTFT / TPOT | Time to first token / time per output token (how to measure: section [19.2](observability.md#192-latency-and-throughput-definitions)) |
+| Observability | The ability to explain a system's behavior from the signals it emits: metrics, traces, and logs |
+| Trace / span | A record of one request as a tree of timed steps / one step in that tree |
+| SLO | Service level objective: the target for a measured value, such as the 95th percentile of TTFT, over a period |
 | RAS | Reliability, availability, and serviceability |
 | SDC | Silent data corruption: wrong results produced without any error being reported |
 | SPDM | Security Protocol and Data Model: DMTF standard for device authentication and measurement (section [15.7](security.md#157-accelerators-and-platform-isolation-attestation-and-firmware)) |

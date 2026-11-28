@@ -4,7 +4,7 @@
 
 When an answer is wrong, first check what the model saw. Then check what changed between the last good run and the failing one. For an agent, that comparison includes tool requests and results, not just the final answer.
 
-Related pages: [AI fundamentals](basics.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Securing AI systems](security.md), [Working with agents](working-with-agents.md), [glossary](basics.md#appendix-b-glossary).
+Related pages: [AI fundamentals](basics.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Securing AI systems](security.md), [Observing AI systems](observability.md), [Working with agents](working-with-agents.md), [glossary](basics.md#appendix-b-glossary).
 
 <details markdown="1">
 <summary>Contents</summary>
@@ -125,7 +125,7 @@ A stable service name does not guarantee stable behavior. Chen, Zaharia, and Zou
 1. **Capture a failing case.** Record the expected answer and the rendered request, including retrieved passages. Pin the model version or checkpoint hash, tokenizer, chat template, precision, and runtime version. Record the decoding settings so you can replay the request. Stored requests can contain sensitive data, so apply your retention and access rules first (section [15.6](security.md#156-serving-tenant-isolation-and-data-leakage)).
 2. **Isolate the change.** Replay the same input on the last good configuration and the deployed one. For the outdated setting in the opening example, first check whether the current manual reached the prompt. If not, supply the correct passage and retry. If it was already there, hold the passage fixed and test its placement. Change one thing at a time; use deterministic decoding and batch-invariant kernels where available to separate regressions from run-to-run variation.
 3. **Test the fix beyond that case.** Run real inputs with known answers against the exact release configuration. Include several equivalent prompt formats and report the score range. Count correct answers, errors, and abstentions separately. For factual lookups, check whether the cited passage actually supports the answer.
-4. **Watch production.** Treat a change to any pinned component as a release and rerun the regression set. Monitor the input mix, refusal rate, output length, and user corrections. When a signal shifts, sample answers for human review before concluding that quality fell.
+4. **Watch production.** Treat a change to any pinned component as a release and rerun the regression set. Monitor the input mix, refusal rate, output length, and user corrections. When a signal shifts, sample answers for human review before concluding that quality fell. Section [19.3](observability.md#193-signals-by-layer) lists where to collect these signals.
 
 ## 14. Agents, tools and context engineering
 

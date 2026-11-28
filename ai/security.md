@@ -4,7 +4,7 @@
 
 Find the attack paths through an AI stack, from the prompt to the accelerator, and choose controls that still work when the model is fooled.
 
-Related pages: [AI fundamentals](basics.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Quality and agents](quality-and-agents.md), [Working with agents](working-with-agents.md), [glossary](basics.md#appendix-b-glossary).
+Related pages: [AI fundamentals](basics.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Quality and agents](quality-and-agents.md), [Observing AI systems](observability.md), [Working with agents](working-with-agents.md), [glossary](basics.md#appendix-b-glossary).
 
 <details markdown="1">
 <summary>Contents</summary>

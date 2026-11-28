@@ -16,6 +16,7 @@ nav:
   - Models: models.md
   - Quality and agents: quality-and-agents.md
   - Securing AI systems: security.md
+  - Observing AI systems: observability.md
   - Working with agents: working-with-agents.md
 validation:
   links:

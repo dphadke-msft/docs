@@ -1,0 +1,42 @@
+@font-face {
+	font-family: Lato;
+	src: url(../fonts/lato-normal.woff2) format("woff2");
+	font-weight: 400;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: Lato;
+	src: url(../fonts/lato-normal-italic.woff2) format("woff2");
+	font-weight: 400;
+	font-style: italic;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: Lato;
+	src: url(../fonts/lato-bold.woff2) format("woff2");
+	font-weight: 700;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Roboto Slab";
+	src: url(../fonts/Roboto-Slab-Bold.woff2) format("woff2");
+	font-weight: 700;
+	font-style: normal;
+	font-display: swap;
+}
+
+body {
+	--bs-body-font-family: Lato, proxima-nova, "Helvetica Neue", Arial, sans-serif;
+	font-family: var(--bs-body-font-family);
+	font-weight: 400;
+}
+
+h1, h2, h3, h4, h5, h6 {
+	font-family: "Roboto Slab", ff-tisa-web-pro, Georgia, Arial, sans-serif;
+	font-weight: 700;
+}

@@ -2,7 +2,7 @@
 
 *Last updated: November 27, 2026.*
 
-Start here to follow the path from tokens to model behavior and its implications for platform engineers.
+Follow a prompt from text to tokens to an answer, and see what the accelerator must compute, move, and store along the way.
 
 Related pages: [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Quality and agents](quality-and-agents.md).
 
@@ -50,9 +50,14 @@ Related pages: [Hardware and scaling](hardware-and-scaling.md), [Models](models.
 
 ## 1. Introduction and scope
 
-This guide explains the fundamentals of modern AI from the bottom up, with enough mathematics to make the engineering trade-offs legible. It is written for engineers who build platforms, firmware, and infrastructure, and who need a working model of what the accelerators in their racks are actually doing. Its thesis is that an LLM is one very large function, and that almost every engineering problem around it, from training to serving to choosing a model, comes down to moving data to and between matrix units and keeping the result trustworthy. The rack, not the chip, is now the computer, so its power delivery, cooling, telemetry, security, and reliability firmware directly set AI throughput and correctness.
+A large language model (LLM) takes a sequence of *tokens* (pieces of text) and estimates how likely each possible next token is. Its *parameters* are numbers learned during training. During *inference*, the model uses those numbers to generate an answer without changing them.
 
-In brief, a large language model (LLM) is a differentiable function that maps a sequence of tokens to a probability distribution over the next token. Training fits that function by gradient descent at about 6 FLOPs per parameter per token: a 70B model trained on 15 trillion tokens needs ≈ 6.3 × 10²⁴ FLOPs, or 22–23 days on 8,192 H100 GPUs at 40% utilization. Inference splits into compute-bound prefill (processing the prompt) and memory-bandwidth-bound decode (generating the answer token by token). Because arithmetic has outgrown memory and interconnect bandwidth, performance is now governed by data movement, power, and cooling, and systems scale both up (larger NVLink or ICI domains) and out (RDMA networks with data, tensor, pipeline, and expert parallelism). Finally, output quality is a property of the whole chain, from training data and prompt format to decoding, quantization, and serving, so choosing and evaluating a model is an engineering decision in its own right.
+Training and inference stress a platform in different ways:
+
+- **Training:** Adjust the parameters to improve next-token predictions. For a dense model, budget about 6 floating-point operations (FLOPs) per parameter per training token. A 70-billion-parameter (70B) model trained on 15 trillion tokens needs ≈ 6.3 × 10²⁴ FLOPs. At 40% of peak, that is about 22–23 days on 8,192 H100 graphics processing units (GPUs), before interruptions.
+- **Inference:** Process the prompt together (*prefill*), then generate the answer one token at a time (*decode*). Prefill often runs out of arithmetic throughput first. Decode for a single request often runs out of memory bandwidth first.
+
+Adding accelerators helps only if the rack can power and cool them and the interconnect can feed them. Answer quality is a separate engineering question: it depends on the training data, prompt format, numerical precision, and serving software as well as the model.
 
 **Learning path.** Start with the fundamentals, then follow the question you need to answer. Section numbers run across all four pages; gaps in a page's contents point to material on a companion page.
 
@@ -65,33 +70,45 @@ In brief, a large language model (LLM) is a differentiable function that maps a 
 
 Return to [platform and firmware implications](#17-implications-for-platform-and-firmware-engineering) and the [conclusion](#18-conclusion) to connect those decisions to the rack.
 
-Unless stated otherwise, hardware figures are vendor-published peak numbers. Peak numbers are upper bounds; delivered performance is usually 30% to 60% of peak for well-tuned training and can be far lower for latency-bound inference. All worked examples in this guide are illustrative calculations, not measurements. Product, model, and benchmark facts are stated as of November 2026 and will date quickly.
+Unless noted, hardware figures are vendor-published peaks, not sustained rates. Well-tuned training usually delivers 30% to 60% of peak; latency-bound inference can deliver far less. The worked examples are estimates, not measurements. Product and benchmark details reflect November 2026.
 
 ## 2. A short chronicle of AI
 
-AI has advanced in waves, each unlocked by a combination of a mathematical idea, enough data, and enough compute. The periods of disappointment ("AI winters") generally came when one of the three was missing.
+Three developments recur in this history: a method that works, data to train it on, and hardware that can run it. When progress fell short of expectations, interest and funding declined; these periods became known as “AI winters.”
 
 ### 2.1 Foundations (1943 to 1969)
 
-McCulloch and Pitts modeled the neuron as a threshold logic unit (1943), Shannon's information theory (1948) supplied the entropy and bits still used to score language models, and the 1956 Dartmouth workshop named the field. Rosenblatt's perceptron (1958) was the first trainable network built in hardware, but Minsky and Papert (1969) showed that a single layer cannot represent functions such as XOR, and funding shifted toward symbolic AI.
+In 1943, McCulloch and Pitts modeled a neuron as a logic unit that fires when its input crosses a threshold. Shannon's information theory (1948) supplied measures of uncertainty still used to score language models. The 1956 Dartmouth workshop gave artificial intelligence its name.
+
+Rosenblatt built the perceptron, an early trainable network, in hardware in 1958. In 1969, Minsky and Papert showed a limit of a single layer: it cannot represent exclusive OR (XOR). Funding shifted toward systems based on explicit rules.
 
 ### 2.2 Symbolic AI, backpropagation and the long middle (1970 to 2005)
 
-Expert systems dominated the 1970s and 1980s and proved brittle, contributing to the second AI winter. Meanwhile, neural-network methods matured: backpropagation was popularized in 1986 [4], the universal approximation theorem (1989) showed that networks are expressive enough in principle, LeCun's convolutional networks (1989) and the LSTM (1997) made vision and sequence models practical, and Bengio's neural language model (2003) learned word embeddings jointly with next-word prediction.
+Expert systems encoded human knowledge as rules. They dominated the 1970s and 1980s, but their brittleness contributed to the second AI winter.
+
+Neural networks offered a different approach: learn from examples. Backpropagation, popularized in 1986 [4], calculated how each weight contributed to prediction error. The universal approximation theorem (1989) established what a network could represent in principle. LeCun's convolutional networks (1989) recognized patterns in images; long short-term memory (LSTM) networks (1997) retained information across a sequence. In 2003, Bengio's language model learned numerical representations of words while predicting the next word.
 
 ### 2.3 The deep learning era (2006 to 2016)
 
-Deep learning took off when data, hardware, and method converged: [CUDA](hardware-and-scaling.md#81-why-ai-needs-accelerators) (2007) made NVIDIA GPUs easier to program for general-purpose computation, ImageNet (2009) supplied labeled data at scale, and AlexNet (2012) [5] won the ImageNet challenge by a wide margin on two consumer GPUs. Word embeddings, sequence-to-sequence models, attention, the Adam optimizer, and residual networks followed by 2015, the year Google deployed its first TPU for inference.
+[CUDA](hardware-and-scaling.md#81-why-ai-needs-accelerators) (2007) made NVIDIA GPUs easier to program for general-purpose work. ImageNet (2009) supplied a large set of labeled images. AlexNet (2012) [5] brought the two together: trained on two consumer GPUs, it won the ImageNet challenge by a wide margin.
+
+By 2015, researchers were using word embeddings, sequence-to-sequence models, attention, the Adam optimizer, and residual networks. That year Google deployed its first tensor processing unit (TPU), a chip designed for matrix arithmetic, for inference.
 
 ### 2.4 Transformers and scale (2017 to 2022)
 
-The transformer (2017) [1] replaced recurrence with attention, which parallelizes well on matrix hardware such as the V100's new Tensor Cores. GPT and BERT (2018) established pre-training followed by adaptation, GPT-3 (2020) and the Kaplan scaling laws [2] showed capability rising predictably with scale, and Megatron-LM and ZeRO (2019) made model-parallel training practical. In 2022, Chinchilla [3] corrected the scaling laws, FlashAttention made attention I/O-aware [8], and reinforcement learning from human feedback (RLHF) [10] turned language models into the instruction followers behind ChatGPT.
+The transformer (2017) [1] replaced a sequential calculation with *attention*: each position can combine information from other positions. During training, many positions can be processed together on matrix hardware such as the V100's Tensor Cores.
+
+GPT and BERT (2018) established a pattern: train a general model first, then adapt it. Megatron-LM and ZeRO (2019) helped distribute training across devices. GPT-3 (2020) demonstrated the benefits of scale, and Kaplan et al. [2] measured how prediction error changed with scale.
+
+In 2022, Chinchilla [3] revised the balance of model size and training data for a fixed compute budget. FlashAttention [8] reduced memory traffic during attention. Reinforcement learning from human feedback (RLHF) [10] used preferences over responses to train instruction-following models such as those behind ChatGPT.
 
 ### 2.5 The generative AI build-out (2023 to 2026)
 
-From 2023, GPT-4 and open-weight models such as Llama brought LLMs into wider use. Serving systems began paging the key/value (KV) cache, which stores attention keys and values so the model can reuse work from earlier tokens [9]. Mixture-of-experts (MoE) models took a different route to efficiency: each token uses only a subset of the experts. From 2024, reasoning models began spending more compute per answer, increasing inference's share of total compute.
+From 2023, GPT-4 and open-weight models such as Llama brought LLMs into wider use. Open-weight means the trained parameters are available to download under a license.
 
-Hardware moved to rack scale: GB200 NVL72 joins 72 GPUs in one liquid-cooled NVLink domain, Google's Ironwood TPU reached general availability in March 2026, and by the fourth quarter of 2026 the first Vera Rubin NVL72 systems were becoming generally available.
+Servers began allocating the *key/value (KV) cache* in pages: this cache stores information from earlier tokens so the model need not recompute it [9]. Mixture-of-experts (MoE) models saved arithmetic by using only a subset of their component networks, or *experts*, for each token. From 2024, reasoning models spent more compute per answer, shifting more work to inference.
+
+Hardware also grew beyond a single server. GB200 NVL72 connects 72 GPUs through NVLink in a liquid-cooled rack. Google's Ironwood TPU reached general availability in March 2026. The first Vera Rubin NVL72 systems began reaching general availability in the fourth quarter of 2026.
 
 | **Year** | **Milestone** | **Why it mattered** |
 |----|----|----|
@@ -123,33 +140,35 @@ Hardware moved to rack scale: GB200 NVL72 joins 72 GPUs in one liquid-cooled NVL
 
 ### 3.1 Tokenization
 
-Neural networks operate on numbers, so text must first be split into discrete units called tokens and each token mapped to an integer ID from a fixed vocabulary. Character-level tokenization produces very long sequences; word-level tokenization cannot handle rare or new words. Modern models use subword tokenization, which sits between the two.
+A *tokenizer* splits text into units and assigns each one an integer ID from a fixed vocabulary. One character per token makes sequences long. One word per token leaves no ID for an unfamiliar word. Subword tokenizers can represent a familiar word as one token and an unfamiliar one as several pieces.
 
-The most common algorithm is *byte-pair encoding* (BPE). Training starts from individual bytes (256 symbols, so any input can be encoded) and repeatedly merges the most frequent adjacent pair into a new symbol until the vocabulary reaches a target size, typically 32,000 to 256,000 entries. Frequent words become single tokens, while rare words decompose into several pieces. Related methods include WordPiece and the unigram language model used by SentencePiece.
+One common method is *byte-pair encoding* (BPE). To build a byte-level BPE vocabulary, start with 256 byte values. Repeatedly merge the most frequent adjacent pair into a new entry until the vocabulary reaches its target size, typically 32,000 to 256,000 entries. The original bytes remain available, so any input can be encoded. Alternatives include WordPiece and the unigram model used by SentencePiece.
 
-As a rule of thumb, one token is about three-quarters of an English word, or about four characters. Code, non-Latin scripts, and numbers usually need more tokens per character. This matters operationally: context limits, latency, and pricing are all measured in tokens, and a tokenizer that is inefficient for a language makes every downstream cost higher for that language.
+For English prose, a rough estimate is three-quarters of a word, or four characters, per token. Code, numbers, and non-Latin scripts often take more tokens per character. Size requests in tokens rather than characters: a longer token sequence uses more of the model's context window (the number of tokens it can use at once) and can increase latency and cost.
 
 ### 3.2 Embeddings
 
-Each token ID indexes a row of an *embedding matrix* `W_E` of shape `|V| × d`, where `|V|` is the vocabulary size and `d` is the model width (e.g., 4,096 or 8,192). The result is a d-dimensional vector. Embeddings are learned during training, so tokens used in similar contexts end up near each other in the vector space. The same idea, learned dense vectors, is what makes semantic search and retrieval-augmented generation (RAG) work.
+A token ID selects a row from the *embedding matrix* `W_E`. The matrix has shape `|V| × d`: one row per vocabulary entry and `d` numbers per row (the model width, for example 4,096 or 8,192). That row is the token's *embedding*. Training can place tokens used in similar contexts near each other in this space. Semantic search uses the same idea to find related passages; retrieval-augmented generation (RAG) adds retrieved passages to a prompt.
 
-Because attention by itself is order-agnostic, position must be injected. The original transformer added fixed sinusoidal position vectors. Most current models use rotary position embeddings (RoPE), which rotate pairs of query and key dimensions by an angle proportional to position, so that the dot product between two tokens depends on their relative distance. Extending a model's context window largely comes down to how RoPE frequencies are scaled.
+Attention alone does not encode word order. The original transformer added fixed sinusoidal vectors to mark positions. Rotary position embeddings (RoPE) instead rotate pairs of query and key coordinates according to each token's position. When attention compares a query with a key, their relative distance affects the result. Scaling the rotation frequencies is one way to extend the context window.
 
 ### 3.3 Next-token prediction
 
-An *autoregressive* language model factorizes the probability of a sequence with the chain rule of probability:
+An *autoregressive* model predicts each token from the ones before it. The probability of the whole sequence is the product of those conditional probabilities:
 
 ```text
 P(x1, ..., xT) = P(x1) × P(x2 | x1) × ... × P(xT | x1, ..., xT-1)
 ```
 
-The model only ever learns one thing: given a prefix, output a probability distribution over the next token. The final hidden vector `h` is projected to `|V|` logits `z = W_U·h`, where `W_U` is the output (unembedding) matrix, and the softmax function turns them into probabilities, `p_i = exp(z_i) / Σ_j exp(z_j)`. Generation repeats this step, appending one sampled token at a time.
+At each step, the model converts its final vector `h` into one score, or *logit*, per vocabulary entry: `z = W_U·h`. Here `W_U` is the output (unembedding) matrix, and there are `|V|` scores. *Softmax* converts the scores into probabilities: `p_i = exp(z_i) / Σ_j exp(z_j)`. The server chooses a token, appends it to the sequence, and repeats.
 
 ## 4. Models: the transformer and its variants
 
 ### 4.1 Neural networks as function approximators
 
-A neural network is a composition of parameterized functions. A single layer computes `y = σ(W·x + b)`, where `W` is a weight matrix, `b` a bias vector, and `σ` a non-linear activation such as ReLU or GELU. Without the non-linearity, any stack of layers would collapse into one linear map. With it, deep networks can represent highly complex functions, and the universal approximation theorem guarantees that sufficiently wide networks can approximate any continuous function. What the theorem does not guarantee is that gradient descent will find good weights or that the result will generalize; those are empirical properties that scale has largely delivered.
+A neural network passes a vector through a series of layers. One layer computes `y = σ(W·x + b)`: multiply the input by a weight matrix `W`, add a bias vector `b`, then apply a nonlinear function `σ` such as ReLU or GELU. Without that last step, stacking layers would still give just one affine transformation.
+
+The universal approximation theorem explains why nonlinearity matters: a sufficiently wide network can approximate a continuous function on a bounded, closed domain. The theorem does not tell us how to find the weights or whether predictions will hold up on new data.
 
 ### 4.2 Attention
 
@@ -159,65 +178,79 @@ The core operation of a transformer is *scaled dot-product attention*. Each toke
 Attention(Q, K, V) = softmax(Q·Kᵀ / √d_k + M) · V
 ```
 
-`Q·Kᵀ` is an `n × n` matrix of similarity scores between every pair of tokens. Dividing by `√d_k` keeps the scores in a range where softmax gradients do not vanish. `M` is a causal mask that sets scores for future positions to minus infinity, so a token can only attend to earlier tokens. The softmax turns each row into weights that sum to one, and multiplying by `V` produces a weighted mix of value vectors.
+For `n` tokens, `Q·Kᵀ` gives an `n × n` table: each row compares one query with every key. Dividing by `√d_k`, the square root of the key width, keeps large scores from saturating the softmax. The causal mask `M` sets future positions to minus infinity; a token can use its own position and earlier ones, but not later ones. Softmax turns each row into weights that sum to one. Multiplying by `V` then mixes the values in those proportions.
 
-Multi-head attention runs `n_h` attention operations in parallel on lower-dimensional projections and concatenates the results, letting different heads specialize (syntax, coreference, copying, etc.). Grouped-query attention (GQA) shares each key/value head among several query heads, which cuts the memory needed to cache keys and values during inference by the grouping factor with little quality loss; multi-query attention is the extreme case with a single shared key/value head.
+Multi-head attention runs `n_h` attention operations in parallel using different projections, then joins their outputs. One head might track syntax while another connects a pronoun to its referent. In grouped-query attention (GQA), several query heads share one key/value head. This reduces cache size by the grouping factor, often with little quality loss. Multi-query attention takes sharing furthest: all query heads use the same key/value head.
 
-The cost of attention grows with the square of sequence length n, in both compute and (naively) memory. FlashAttention removes the memory problem by computing attention in tiles that stay in on-chip SRAM and never materializing the full n × n matrix; the quadratic compute remains, which is why very long contexts are still expensive.
+Doubling sequence length roughly quadruples the work for full attention. A straightforward implementation also stores the full square score matrix. FlashAttention instead works on tiles that fit in on-chip SRAM, so it avoids storing the full `n × n` matrix in accelerator memory. It still performs the quadratic amount of arithmetic.
 
 ### 4.3 The transformer block
 
-A decoder-only transformer, the architecture behind essentially all current LLMs, is a stack of L identical blocks. Each block applies, with a residual connection around each step:
+A decoder-only transformer stacks `L` blocks of the same design, each with its own weights. Each block performs two updates:
 
-1.  Normalization (usually RMSNorm), then multi-head or grouped-query self-attention.
+1. Normalize the token vectors (usually with root mean square normalization, RMSNorm). Apply self-attention to mix information across tokens, then add the result back to the input.
 
-2.  Normalization, then a position-wise feed-forward network (FFN), usually a gated variant such as SwiGLU that expands the width by a factor of ≈ 3–4 and projects back.
+2. Normalize again, then apply the same feed-forward network (FFN) to each position separately. A common gated FFN, SwiGLU, expands the width by a factor of ≈ 3–4 and projects back. Add that result back too.
 
-The *residual stream*, the running vector for each token that every block reads from and adds to, is what makes stacks of 80 or more layers trainable. With a gated FFN and grouped-query attention, about 80% of a block's parameters sit in the FFN layers (≈ 82% for the 70B configuration used in this page) and the rest in attention projections; with full multi-head attention and a plain 4× FFN the split is closer to two-thirds and one-third. Both are matrix multiplications, which is why the transformer maps so well onto matrix hardware.
+These additions are *residual connections*. Each token keeps a running vector, the *residual stream*, that every block reads and updates. This helps make stacks of 80 or more layers trainable.
+
+With a gated FFN and grouped-query attention, about 80% of a block's parameters are in the FFN (≈ 82% in the 70B example here). With full multi-head attention and a plain 4× FFN, the split is closer to two-thirds FFN and one-third attention. Both rely on matrix multiplications.
 
 ### 4.4 Parameters, FLOPs and model families
 
-For a dense decoder-only model with `N` non-embedding parameters, a forward pass costs ≈ `2N` FLOPs per token (one multiply and one add per weight), plus an attention term of ≈ `2·L·n·d` that grows with the context length `n`. For a 70-billion-parameter model with 80 layers and width 8,192, the attention term at a 128K-token context is ≈ 1.7 × 10¹¹ FLOPs per token, slightly more than the 1.4 × 10¹¹ from the weights. At short contexts, the weight term dominates; at long contexts, attention does.
+For a dense decoder-only model, start by counting its `N` non-embedding parameters. Using each weight once costs one multiply and one add: ≈ `2N` FLOPs per token in a forward pass. Add ≈ `2·L·n·d` for attention, where `L` is layer count, `n` is context length, and `d` is model width.
 
-*Mixture-of-experts* (MoE) models replace each FFN with many expert FFNs and a small router that sends each token to the top-k experts (commonly 2 to 8 out of 64 to 256). Total parameters can be very large, while active parameters per token, which set the FLOPs, stay modest. MoE buys capacity cheaply in FLOPs but expensively in memory and communication: all experts must be resident somewhere, and tokens must be shuffled to the devices that hold their experts.
+At short contexts, the weight term dominates. At 128K tokens, the balance can reverse: for a 70-billion-parameter model with 80 layers and width 8,192, attention costs ≈ 1.7 × 10¹¹ FLOPs per token, compared with ≈ 1.4 × 10¹¹ from the weights.
+
+A *mixture-of-experts* (MoE) layer replaces one FFN with several expert FFNs. A small router selects the top-k experts for each token, commonly 2 to 8 out of 64 to 256. Count active parameters to estimate arithmetic, but count *all* parameters to size weight memory. If the selected experts live on different devices, the interconnect must also carry tokens to them.
 
 Beyond text, the same blocks process images (vision transformers split an image into patches that act as tokens), audio, and video. Diffusion models, used for image and video generation, learn to reverse a gradual noising process, and increasingly use transformer backbones as well.
 
 ### 4.5 Beyond dense attention: state-space models, hybrids and multimodal inputs
 
-Attention keeps a key/value (KV) cache that grows with context length (section [6.2](#62-the-kv-cache)). *State-space models* (SSMs) take a different route: they carry a fixed-size recurrent state that is updated once per token, so memory per sequence does not grow with context. Mamba (Gu and Dao, 2023) [44] makes the state update input-dependent so the model can choose what to keep or forget, and its authors report about 5× higher generation throughput than similarly sized Transformers. Mamba-2 (Dao and Gu, 2024) [45] shows that SSMs and attention are closely related ("state-space duality") and reports a 2–8× faster core layer. *Linear attention* (Katharopoulos et al., 2020) [46] reaches linear instead of quadratic cost in sequence length with kernel feature maps, but it is not equivalent to softmax attention.
+In a transformer, the key/value cache grows as the input gets longer (section [6.2](#62-the-kv-cache)). A *state-space model* (SSM) instead updates a fixed-size state after each token. Its memory for that state does not grow with context length.
 
-In practice most production designs are *hybrids*. Jamba (Lieber et al., 2024) [47] interleaves Transformer and Mamba layers and adds mixture-of-experts in some layers; the authors report support for contexts up to 256K tokens on a single 80 GB GPU. Because attention layers remain, a hybrid still needs their KV cache, so its memory saving depends on the layer mix. For platform sizing, compare weights, recurrent state, residual KV cache, batch size, context length, and quality, not architecture names, and measure on the target hardware.
+Mamba (Gu and Dao, 2023) [44] uses the current input to decide what to retain. Its authors reported about 5× higher generation throughput than similarly sized transformers. Mamba-2 (Dao and Gu, 2024) [45] describes a mathematical relationship between SSMs and attention (“state-space duality”). Its 2–8× speedup is for the **core layer**, not end-to-end generation.
 
-*Multimodal* models add non-text inputs. A common design connects a pretrained vision encoder to the language model through a projection layer and instruction-tunes the combination (LLaVA, Liu et al., 2023) [48], so images become extra tokens and the encoder adds compute before prefill. Image generation is a separate design choice: latent diffusion (Rombach et al., 2022) [49] repeatedly denoises a compressed image representation, while autoregressive image models predict image tokens one at a time like text. Diffusion has sequential denoising steps and autoregressive generation has sequential token dependencies; neither is faster or smaller in general.
+Another approach, *linear attention* (Katharopoulos et al., 2020) [46], transforms queries and keys so cost grows linearly rather than quadratically with sequence length. It does not compute the same result as softmax attention.
+
+A *hybrid* combines layer types. Jamba (Lieber et al., 2024) [47] interleaves transformer and Mamba layers and uses experts in some layers. Its authors reported contexts up to 256K tokens on a single 80 GB GPU. The attention layers still need a KV cache. To compare designs, budget for weights, recurrent state, and the remaining cache at your batch size and context length. Measure speed and quality on the target workload and hardware.
+
+A *multimodal* model accepts more than one kind of input. LLaVA (Liu et al., 2023) [48] connects a pretrained image encoder to a language model and tunes them to follow instructions. The encoder adds work before prompt processing, and the resulting image tokens take space in the context window.
+
+Generating an image is a different task. Latent diffusion (Rombach et al., 2022) [49] removes noise from a compressed image representation over several steps. An autoregressive image model predicts one image token after another. Both have sequential work; neither approach is always faster or smaller.
 
 ## 5. Training
 
 ### 5.1 The objective: cross-entropy
 
-Pre-training minimizes the average negative log-likelihood of the actual next token:
+During pre-training, each position in a text supplies a target: the token that actually comes next. A high predicted probability for that token gives a small penalty; a low probability gives a large one. Training minimizes the average penalty over `T` positions:
 
 ```text
 Loss = −(1/T) Σ_t log P_θ(x_t | x_<t)
 ```
 
-This is the cross-entropy between the data distribution and the model's distribution, measured in nats (or bits with log base 2). Its exponential, `perplexity = exp(Loss)`, can be read as the effective number of equally likely choices the model is hesitating between at each step. A model that drives this loss down on a broad corpus must learn grammar, facts, reasoning patterns, and code structure, because all of them help predict the next token.
+This average is the *cross-entropy loss*. Natural logarithms give units of *nats*; base-2 logarithms give bits. With natural logs, `perplexity = exp(Loss)` expresses the loss as an effective number of equally likely next-token choices. Lower is better on the same evaluation data with the same tokenizer. Grammar, facts, reasoning patterns, and code structure can all help a model predict the next token.
 
 ### 5.2 Backpropagation and optimization
 
-Gradients of the loss with respect to every parameter are computed by backpropagation: the chain rule applied in reverse through the computation graph. The backward pass costs about twice the forward pass, because for every matrix multiplication it must compute gradients both with respect to the inputs and with respect to the weights. That is the origin of the training rule of thumb:
+A *gradient* tells the optimizer how changing a parameter would change the loss locally. *Backpropagation* computes gradients by applying the chain rule backward through the layers. For each matrix multiplication in the forward pass, the backward pass needs gradients for both inputs and weights. That costs roughly twice the forward pass, giving this estimate for dense models:
 
 ```text
 Training FLOPs ≈ 6 · N · D
 ```
 
-where N is the parameter count and D the number of training tokens (2N forward plus 4N backward per token).
+Here `N` is the parameter count and `D` the number of training tokens: about `2N` FLOPs forward plus `4N` backward per token.
 
-Parameters are updated by a variant of stochastic gradient descent, θ ← θ − η·g, where η is the learning rate and g the gradient estimated on a mini-batch. Nearly all LLMs use AdamW, which keeps two extra values per parameter (running averages of the gradient and of its square) to give each parameter its own adaptive step size, plus decoupled weight decay. Learning rates are warmed up over the first few thousand steps and then decayed, typically on a cosine or linear schedule. Gradient clipping guards against loss spikes.
+Stochastic gradient descent uses a small batch of examples to estimate the gradient `g`. The update θ ← θ − η·g moves the parameters `θ` in the direction of lower loss; the learning rate `η` sets the step size.
+
+A common optimizer, AdamW, tracks running averages of each gradient and its square to adjust the step size per parameter. It also applies weight decay separately. Training typically increases the learning rate over the first few thousand steps, then lowers it on a cosine or linear schedule. Gradient clipping limits unusually large updates.
 
 ### 5.3 Memory footprint of training
 
-Training needs far more memory than weight alone. With mixed precision and AdamW, a common accounting is 16 bytes per parameter: 2 bytes for BF16 weights, 2 for BF16 gradients, and 12 for the FP32 master weights and the two FP32 Adam moments. A 70B model therefore needs `70 × 10⁹ × 16 bytes = 1,120 GB` just for model and optimizer state, before activations, which is far more than any single accelerator holds. Activations, the intermediate values saved for the backward pass, add a term that grows with batch size and sequence length; activation checkpointing trades roughly one extra forward pass of compute for not storing most of them. This memory pressure, more than FLOPs, is what forces sharding across many devices (section [10](hardware-and-scaling.md#10-scaling-vertical-versus-horizontal)).
+Training needs memory for more than weights. A common mixed-precision AdamW budget is 16 bytes per parameter: 2 for a 16-bit bfloat16 (BF16) weight, 2 for its BF16 gradient, and 12 for three 32-bit floating-point (FP32) values: a master weight and two running averages. For 70B parameters, that is `70 × 10⁹ × 16 bytes = 1,120 GB` before saving any intermediate results.
+
+Those intermediate results, called *activations*, are needed for the backward pass. They grow with batch size and sequence length. Activation checkpointing saves only some activations and recomputes the rest, at a cost of roughly one extra forward pass. When the state will not fit on one accelerator, *sharding* splits it across devices (section [10](hardware-and-scaling.md#10-scaling-vertical-versus-horizontal)).
 
 ### 5.4 Scaling laws and compute-optimal training
 
@@ -227,61 +260,82 @@ Kaplan et al. (2020) observed that loss falls as a smooth power law in parameter
 L(N, D) = E + A / N^α + B / D^β
 ```
 
-with fitted values of roughly `E ≈ 1.69`, `A ≈ 406.4`, `B ≈ 410.7`, `α ≈ 0.34`, and `β ≈ 0.28`. E is the irreducible entropy of the data; the other two terms are the penalties for a finite model and finite data. Minimizing L for a fixed compute budget `C ≈ 6ND` gives the well-known heuristic of about 20 training tokens per parameter, so a compute-optimal 70B model would see about 1.4 trillion tokens.
+The fitted constants were roughly `E ≈ 1.69`, `A ≈ 406.4`, `B ≈ 410.7`, `α ≈ 0.34`, and `β ≈ 0.28`. `E` is the estimated floor on loss. The other terms describe the penalties for limited model size and training data.
 
-In practice, production models are trained far past that point. Inference cost scales with N, so a smaller model trained on many more tokens (e.g., 15 trillion tokens for a 70B model, \> 10× the Chinchilla ratio) is cheaper to serve for the same quality. The training budget for that example is `6 × 70 × 10⁹ × 15 × 10¹² ≈ 6.3 × 10²⁴` FLOPs. At a peak of 989 dense BF16 TFLOP/s per H100 and 40% model FLOPs utilization (MFU, the share of peak spent on useful model math; section [9.2](hardware-and-scaling.md#92-utilization-metrics)), this takes ≈ 4.4 million GPU-hours, or ≈ 22.5 days on 8,192 GPUs, before allowing for restarts and failures.
+For fixed training compute `C ≈ 6ND`, the Chinchilla heuristic suggests about 20 training tokens per parameter. For a 70B model, that is about 1.4 trillion tokens.
+
+The cheapest model to *train* is not necessarily the cheapest to *serve* at a given quality. A smaller model uses less arithmetic per generated token, so it can be worth training it longer. For example, 15 trillion tokens for a 70B model is more than 10× the Chinchilla ratio. Training costs `6 × 70 × 10⁹ × 15 × 10¹² ≈ 6.3 × 10²⁴` FLOPs.
+
+An H100 peaks at 989 dense BF16 TFLOP/s (trillion FLOPs per second). At 40% model FLOPs utilization (MFU), useful model arithmetic averages 40% of peak (section [9.2](hardware-and-scaling.md#92-utilization-metrics)). That gives ≈ 4.4 million GPU-hours, or ≈ 22.5 days on 8,192 GPUs, **before restarts or failures**.
 
 ### 5.5 The training pipeline
 
-A modern LLM goes through several stages:
+A training pipeline can include these stages:
 
-1.  Data preparation: crawling, deduplication, quality filtering, toxicity and privacy filtering, mixing of sources (web, code, books, mathematics, multilingual text) and tokenization.
+1. **Prepare the data.** Collect, deduplicate, and filter for quality, toxicity, and privacy. Mix sources such as web text, code, books, mathematics, and multilingual text, then tokenize them.
 
-2.  Pre-training on trillions of tokens with the next-token objective, often finishing with a context-extension phase on long documents.
+2. **Pre-train.** Predict the next token over trillions of tokens. A final phase may use long documents to extend the context window.
 
-3.  Supervised fine-tuning (SFT) on curated instruction and response pairs.
+3. **Teach instruction following.** Supervised fine-tuning (SFT) trains on curated pairs of instructions and responses.
 
-4.  Preference optimization, via RLHF with a learned reward model and an algorithm such as proximal policy optimization (PPO), or via simpler methods such as direct preference optimization (DPO).
+4. **Learn preferences.** RLHF can train a reward model from ranked answers, then optimize for that reward with proximal policy optimization (PPO). Direct preference optimization (DPO) trains on preference pairs without a separate reward model.
 
-5.  Reinforcement learning with verifiable rewards (unit tests, math checkers, tool outcomes), which since 2024 has been the main lever for reasoning and agentic behavior.
+5. **Reward verifiable results.** Unit tests, math checkers, and tool outcomes can score a response. Since 2024, such rewards have played a major role in training models to reason and use tools.
 
-6.  Evaluation, red-teaming, and safety mitigations before release.
+6. **Test before release.** Evaluate quality, deliberately probe for unsafe behavior (red-teaming), and address the failures.
 
-Parameter-efficient methods such as LoRA, which train small low-rank adapter matrices instead of the full weights, make domain adaptation affordable on a single node.
+Low-rank adaptation (LoRA) is a cheaper way to adapt a trained model: keep the original weights fixed and train small adapter matrices instead. This can make domain-specific tuning feasible on a single node.
 
 ### 5.6 Synthetic data and distillation
 
-*Synthetic data* is training data generated by a model instead of collected from people or the web. It is used to fill gaps (code, mathematics, rare languages), to build instruction and reasoning examples at scale, and to raise average quality. *Distillation* trains a smaller student from a larger teacher's outputs or probabilities. The two overlap, but they are not the same: synthetic data does not require a teacher-student relationship, and distillation can use real inputs.
+*Synthetic data* describes where examples come from: a model generates them. It can supply instruction and reasoning examples or fill gaps in code, mathematics, and rare languages.
 
-Two published examples show the range. Microsoft's Phi-1 (Gunasekar et al., 2023) [50] is a 1.3B-parameter code model trained on 6B tokens of filtered web data plus 1B tokens of GPT-3.5-generated textbook-style text and exercises, and its authors report 50.6% pass@1 on HumanEval. DeepSeek (2025) [51] generated reasoning data with DeepSeek-R1 and fine-tuned smaller Qwen and Llama models, releasing six dense checkpoints from 1.5B to 70B parameters; the 32B Qwen student scored 72.6% on AIME 2024 in its authors' evaluation. These are results for specific setups, not evidence that synthetic data helps every task.
+*Distillation* describes how a model learns: a smaller *student* imitates a larger *teacher's* outputs or probabilities. Distillation can use real inputs, and synthetic data need not be used to train a student.
 
-For infrastructure, a distilled student changes the serving problem (less weight memory, fewer GPUs per replica), while generating, filtering, and verifying teacher data adds training-pipeline work. A student's benchmark score does not establish its accuracy, license suitability, or safety on a specific workload, so it needs the evaluation in section [12.6](quality-and-agents.md#126-measuring-and-controlling-quality).
+Two examples illustrate the distinction:
+
+- **Synthetic data:** Microsoft's Phi-1 (Gunasekar et al., 2023) [50] is a 1.3B-parameter code model. It trained on 6B tokens of filtered web data plus 1B tokens of textbook-style text and exercises generated by GPT-3.5. Its authors reported 50.6% pass@1 on HumanEval: the fraction of problems solved on a single attempt.
+- **Distillation:** DeepSeek (2025) [51] used reasoning examples generated by DeepSeek-R1 to fine-tune smaller Qwen and Llama models. It released six dense model checkpoints from 1.5B to 70B parameters. The 32B Qwen student scored 72.6% on the AIME 2024 math benchmark in the authors' evaluation.
+
+These results describe specific training and evaluation setups, not a guarantee that synthetic data helps every task.
+
+A smaller student needs less weight memory and may need fewer GPUs per serving replica. The training pipeline still has to generate, filter, and verify the teacher's examples. Check license suitability, then evaluate the student for accuracy and safety on your workload (section [12.6](quality-and-agents.md#126-measuring-and-controlling-quality)).
 
 ## 6. Inference
 
 ### 6.1 Prefill and decode
 
-Serving a request has two very different phases. In *prefill*, the model processes the entire prompt in one forward pass. All prompt tokens are known, so the work is large, parallel matrix multiplications and the phase is compute-bound. Prefill determines time to first token (TTFT).
+During *prefill*, all prompt tokens are already known. The model processes them together in a forward pass using large parallel matrix multiplications. This phase often depends more on arithmetic throughput than on memory bandwidth. It contributes to *time to first token* (TTFT), the wait before a user sees output.
 
-In *decode*, the model generates output one token at a time. Each step processes a single new token per sequence but must read every weight from memory. For a 70B model in BF16 that is `70 × 10⁹ × 2 bytes = 140 GB` of weights per step. Even spread across eight H100s with a combined 26.8 TB/s of HBM bandwidth, the upper bound for a single sequence is ≈ 190 tokens per second, and real systems achieve less. Decode is memory-bandwidth-bound, and it determines time per output token (TPOT) and overall throughput.
+During *decode*, the model must generate one token before it knows the input for the next step. For one sequence in a dense 70B model using BF16, each step reads `70 × 10⁹ × 2 bytes = 140 GB` of weights.
+
+Eight H100s can read a combined 26.8 TB/s from high-bandwidth memory (HBM). Dividing bandwidth by bytes per step gives an **upper bound** of ≈ 190 tokens per second for that sequence; actual throughput is lower.
+
+In this case, decode waits mainly on memory. Its latency shows up as *time per output token* (TPOT), the interval between successive tokens.
 
 ### 6.2 The KV cache
 
-To avoid recomputing attention over the whole prefix at every step, the server caches each layer's key and value vectors for every token already processed. The size per token is:
+After each token, the server saves its key and value vectors at every attention layer. The next decode step still attends to earlier positions, but it does not have to calculate their keys and values again. Each cached token costs:
 
 ```text
 KV bytes per token = 2 × layers × KV heads × head dimension × bytes per element
 ```
 
-For a 70B-class model with 80 layers, 8 KV heads (grouped-query attention), head dimension 128, and BF16 storage: `2 × 80 × 8 × 128 × 2 = 327,680 bytes` ≈ 0.33 MB per token, or ≈ 43 GB for a single 128K-token context. With full multi-head attention (64 KV heads), the same context would need about 344 GB. Thirty-two concurrent users at 128K context would need about 1.4 TB of KV cache with GQA. KV-cache capacity, not weights, often limits how many users a server can hold, which is why HBM capacity, KV-cache quantization, paged allocation (vLLM's PagedAttention), prefix caching, and KV offload to CPU memory or SSD are central to serving design.
+For a 70B-class model with 80 layers, 8 KV heads, head width 128, and BF16 storage, that is `2 × 80 × 8 × 128 × 2 = 327,680 bytes` ≈ 0.33 MB per token. One 128K-token context needs ≈ 43 GB with grouped-query attention, compared with about 344 GB for full multi-head attention with 64 KV heads.
+
+Thirty-two concurrent users at 128K tokens each need about 1.4 TB of KV cache even with GQA. The weights fit once per replica; the cache grows with the tokens retained for users. When cache capacity limits concurrency, options include storing elements in fewer bits, allocating cache in pages (vLLM's PagedAttention), reusing common prefixes, or moving cache to CPU memory or SSD.
 
 ### 6.3 Batching and arithmetic intensity
 
-The way to make decode efficient is *batching*: process many sequences in the same step, so each weight read from HBM is reused across the batch. For BF16 weights, a decode step at batch size B performs about 2B FLOPs per 2 bytes of weights read, an arithmetic intensity (FLOPs per byte moved; the roofline model in section [9.1](hardware-and-scaling.md#91-the-roofline-model) formalizes this) of about B FLOPs per byte. An H100 needs about 295 FLOPs per byte (989 TFLOP/s ÷ 3.35 TB/s) to be compute-bound, so decode only approaches the compute roof at batch sizes in the hundreds, and the KV-cache reads (which do not amortize across the batch) push the requirement higher still. Continuous (in-flight) batching admits and retires sequences at every step rather than waiting for a whole batch to finish, keeping the batch full.
+*Batching* processes several sequences in one decode step. The server reads a weight once and uses it across the batch. With BF16 and batch size B, that gives about 2B FLOPs per 2 bytes of weights, or B FLOPs per byte. This ratio of work to data moved is *arithmetic intensity* (see the roofline model in section [9.1](hardware-and-scaling.md#91-the-roofline-model)).
+
+An H100 needs about 295 FLOPs per byte (989 TFLOP/s ÷ 3.35 TB/s) to saturate its arithmetic units. Counting weights alone suggests a batch in the hundreds. Each sequence also reads its own KV cache, so the actual requirement is higher. *Continuous batching* admits new sequences as others finish rather than waiting for the slowest request in a batch.
 
 ### 6.4 Sampling and decoding strategies
 
-The model outputs a distribution; a sampler chooses the token. *Greedy decoding* takes the most likely token. *Temperature* τ divides logits before the softmax, sharpening (τ \< 1) or flattening (τ \> 1) the distribution. Top-k and top-p (nucleus) sampling restrict choice to the most likely tokens. Constrained decoding masks tokens that would violate a grammar, which is how structured JSON output is enforced.
+The model assigns probabilities; the *decoding strategy* selects the next token. Greedy decoding takes the most likely token. Temperature τ divides the logits before softmax: τ \< 1 favors high-scoring choices more strongly; τ \> 1 spreads probability more evenly.
+
+Top-k sampling keeps a fixed number of the highest-probability tokens. Top-p (nucleus) sampling keeps the smallest set of top choices whose probabilities sum to at least p. Constrained decoding instead rules out tokens that would violate a grammar, for example when generating JSON.
 
 ### 6.5 Making inference cheaper
 
@@ -296,21 +350,25 @@ The model outputs a distribution; a sampler chooses the token. *Greedy decoding*
 | Disaggregated prefill and decode | Runs the two phases on separate pools of hardware | Each pool tuned to its bottleneck |
 | Mixture of experts | Activates a fraction of parameters per token | Fewer FLOPs per token |
 
-Reasoning and agentic workloads change the economics further. A model that "thinks" for thousands of tokens before answering, or that runs many tool-calling steps, multiplies decode work per user request. This is why the industry's emphasis has moved toward decode throughput, long-context efficiency, and KV-cache capacity.
+A short visible answer can still require thousands of intermediate reasoning tokens. An agent that calls tools in a loop can also generate tokens over many steps. Size decode throughput and KV-cache capacity for the whole request, not just the text the user sees.
 
 ### 6.6 Faster decoding, disaggregated serving and structured output
 
-Decode is memory-bound (section [6.1](#61-prefill-and-decode)), so two techniques attack it directly.
+When memory limits decode (section [6.1](#61-prefill-and-decode)), consider how many tokens each model pass can produce and where each phase should run.
 
-*Speculative decoding* uses a small draft model to propose several tokens and the large model to verify them in one forward pass, accepting the longest correct prefix. With the right acceptance rule the output distribution is unchanged. Leviathan et al. (2023) [52] report 2–3× acceleration on T5-XXL, and EAGLE (Li et al., 2024) [53] reports 2.7–3.5× lower latency for LLaMA2-Chat 70B; Medusa (Cai et al., 2024) [54] instead adds extra prediction heads to the model itself. Gains depend on the acceptance rate, batch size, and hardware: at large batch sizes the accelerator is no longer idle during decode and the benefit shrinks.
+*Speculative decoding* lets a small model draft several tokens. The large model checks the draft in one forward pass and accepts a prefix. With the right acceptance rule, the output distribution matches ordinary sampling from the large model.
 
-*Prefill/decode disaggregation* runs the compute-bound prefill phase and the bandwidth-bound decode phase on separate pools of accelerators, so each pool can use its own parallelism and be sized for its own latency target. DistServe (Zhong et al., 2024) [55] reports higher goodput under per-phase latency objectives, and Mooncake (Qin et al., 2024) [56] builds a KV-cache-centric scheduler and storage layer around the same split. The cost is moving the KV cache between pools, which makes the scale-up and scale-out network (section [10](hardware-and-scaling.md#10-scaling-vertical-versus-horizontal)) part of the serving design. The vLLM documentation marks its disaggregated-prefill feature as experimental and states that it does not improve throughput by itself [57]; its stated purpose is tuning time to first token and inter-token latency separately.
+Leviathan et al. (2023) [52] reported 2–3× acceleration on T5-XXL. EAGLE (Li et al., 2024) [53] reported a 2.7–3.5× latency improvement for LLaMA2-Chat 70B. Medusa (Cai et al., 2024) [54] uses extra prediction heads on the model itself. Gains depend on how much of the draft is accepted, the hardware, and the batch size. Large batches leave less idle capacity for verification.
+
+*Prefill/decode disaggregation* puts the phases on separate accelerator pools. Each pool can use a different number and arrangement of devices to meet its latency target. The trade-off is that the KV cache must cross the network between pools (section [10](hardware-and-scaling.md#10-scaling-vertical-versus-horizontal)).
+
+DistServe (Zhong et al., 2024) [55] reported higher *goodput*: more requests served per unit time within the phase-specific latency limits. Mooncake (Qin et al., 2024) [56] schedules work around KV-cache storage and transfer. vLLM documents disaggregated prefill as experimental [57]. Its purpose is to tune first-token and inter-token latency separately; the split does not by itself increase throughput.
 
 *Structured (constrained) decoding* masks the next-token choices at each step so that the output must match a JSON Schema, regular expression, choice list, or grammar. It makes tool calls and machine-readable output parse reliably (section [14](quality-and-agents.md#14-agents-tools-and-context-engineering)). Valid structure does not prove that the content is correct or that the action is authorized.
 
 ## 7. Numerical precision
 
-Deep learning tolerates low precision remarkably well, because training is a noisy statistical process and inference only needs the top choices to stay in the same order. Every halving of bits halves memory traffic and at least doubles peak math throughput per unit area (on Rubin, dense FP8 is roughly 4× BF16, because vendors now spend most new silicon on low precision), so precision is one of the strongest performance levers available.
+Numerical precision sets a trade-off between bytes moved and information retained. Halving the bits per stored weight halves the bytes needed for those weights, apart from scaling metadata. Lower-precision formats can also run faster: on Rubin, peak dense FP8 throughput is roughly 4× BF16. That is a hardware peak, not a promise of 4× application speed. Check output quality when changing precision: rounding can change which token the model selects.
 
 | **Format** | **Sign / exponent / mantissa bits** | **Typical use** |
 |----|----|----|
@@ -323,56 +381,64 @@ Deep learning tolerates low precision remarkably well, because training is a noi
 | FP4 E2M1 (MXFP4, NVFP4) | 1 / 2 / 1 | Inference and, increasingly, training, with per-block scale factors |
 | INT8 / INT4 | Integer with scale | Weight-only and activation quantization for inference |
 
-BF16 was popularized by Google's TPU v2 because it keeps FP32's exponent range, which avoids overflow and underflow without the loss-scaling tricks that FP16 needs. FP8 and FP4 work only with scaling: a tensor, or a small block of values within it, is stored with a shared scale factor so the narrow format covers the right range. Microscaling (MX) formats share one scale per block of 32 values; NVIDIA's NVFP4 uses smaller 16-value blocks with an FP8 scale for finer-grained accuracy. Accumulation inside tensor cores is still performed at higher precision, typically FP32.
+In a floating-point number, the exponent sets the range and the mantissa sets the precision within that range. BF16, popularized by Google's TPU v2, keeps FP32's exponent range with fewer precision bits. It typically avoids the loss scaling needed during FP16 training.
+
+FP8 and FP4 use scale factors so a narrow format can represent the values in a tensor or block. Microscaling (MX) formats share one scale across 32 values. NVIDIA's NVFP4 uses an FP8 scale per 16 values for finer control. Tensor cores typically accumulate intermediate sums at higher precision, often FP32.
 
 ## 13. Reasoning models and test-time compute
 
-Classic scaling spends compute at training time. *Reasoning models* also spend it at inference time: before the visible answer they generate a long chain of intermediate tokens (a "chain of thought") in which they plan, try approaches, check results, and backtrack. OpenAI described its o1 models [59] as trained to spend more time thinking before answering, and reported large gains on competition mathematics (83% on a qualifying exam for the International Mathematical Olympiad for a later model update, against 13% for GPT-4o). DeepSeek-R1-Zero showed that reinforcement learning with verifiable rewards, with no supervised fine-tuning first, is enough to elicit this behavior (section [5.5](#55-the-training-pipeline)); the full DeepSeek-R1 added cold-start data and multistage training and reported 79.8% pass@1 on AIME 2024.
+A *reasoning model* can spend compute on a particular request, not just during training. Before producing a visible answer, it generates intermediate tokens to try an approach, check a result, or revise it. OpenAI describes this as a goal of its o1 training [59]. It reported 83% on a qualifying exam for the International Mathematical Olympiad for a later model update, compared with 13% for GPT-4o.
 
-Snell et al. (2024) [58] studied how to spend a fixed inference budget, using verifier-guided search and adaptive revision. Their compute-optimal allocation improved efficiency by more than 4× over a best-of-N baseline, and the best strategy depended on problem difficulty: easy prompts gain little from extra thinking, hard ones gain more. This is a second scaling axis: quality rises with thinking tokens as well as with parameters and training tokens.
+DeepSeek-R1-Zero produced reasoning behavior after reinforcement learning with verifiable rewards, without supervised fine-tuning first (section [5.5](#55-the-training-pipeline)). The full DeepSeek-R1 also used initial training examples and multiple training stages. Its authors reported 79.8% pass@1 on AIME 2024.
 
-The platform consequence is that cost moves into decode. Hidden reasoning tokens are billed as output tokens [69], they occupy the KV cache while they are generated, and they lengthen the time to the final answer even when that answer is short. A request that previously produced a few hundred tokens can now produce many thousands, so the memory-bandwidth limits of section [6.1](#61-prefill-and-decode) and the capacity limits of section [6.2](#62-the-kv-cache) bind earlier. Vendors expose controls for this, such as a thinking-token budget or an effort level, and the names and semantics differ by model. Measure actual token usage and completion quality for the workload rather than assuming a fixed multiplier. Reasoning also does not remove the failure modes of section [12.5](quality-and-agents.md#125-degradation-modes): a long chain can be fluent and still wrong, and a verifier or test is still the dependable check.
+How should a server spend a fixed inference budget? Snell et al. (2024) [58] tested search guided by a verifier and revision of candidate answers. Their best allocation improved efficiency by more than 4× over generating N answers and selecting the best. Difficulty mattered: easy prompts gained little from extra work, while harder prompts gained more. Extra tokens are a resource to allocate, not a guarantee of quality.
+
+Intermediate tokens count even if users never see them. OpenAI bills reasoning tokens as output tokens [69]. They also occupy KV cache during generation and delay the final answer. A request can generate thousands of tokens to return a few hundred, reaching decode bandwidth limits (section [6.1](#61-prefill-and-decode)) or cache capacity limits (section [6.2](#62-the-kv-cache)) sooner.
+
+Some models expose a token budget; others expose an effort level. The controls differ, so measure tokens consumed and answer quality on the actual workload. A fluent reasoning chain can still be wrong (section [12.5](quality-and-agents.md#125-degradation-modes)); use a verifier or test where one is available.
 
 ## 15. Safety, security and alignment
 
-*Alignment* methods shape what a model tries to do. Reinforcement learning from human feedback (RLHF; section [5.5](#55-the-training-pipeline)) trains on human rankings of outputs (Ouyang et al., 2022) [65]. Constitutional AI (Bai et al., 2022) [66] instead has the model critique and revise its own outputs against written principles, then trains on AI-generated preferences. Neither method makes a model immune to misuse or manipulation, so deployments add defenses around the model.
+*Alignment* shapes the responses a model favors. Reinforcement learning from human feedback (RLHF; section [5.5](#55-the-training-pipeline)) uses human rankings of outputs (Ouyang et al., 2022) [65]. In Constitutional AI (Bai et al., 2022) [66], the model critiques and revises responses against written principles, and training uses AI-generated preferences. Neither approach enforces an application's permissions.
 
-Two attack classes matter most. A *jailbreak* tries to get a model to ignore its safety behavior. *Prompt injection* tries to redirect the application: in *direct* injection the attacker writes the prompt, and in *indirect* injection the instructions arrive inside content the model reads, such as a web page, a document, an email, or a tool result. The OWASP Top 10 for LLM Applications (2025) lists prompt injection as LLM01 [63] and excessive agency (a model given too much functionality, permission, or autonomy) [64] as LLM06. A model cannot reliably tell instructions from data in its own context, so injection is a property of the architecture, not a bug that a better prompt fixes.
+A *jailbreak* tries to make the model disregard its safety training. *Prompt injection* tries to redirect an application through text the model processes. In direct injection, the instructions come from the user's prompt. In indirect injection, they arrive through a document, web page, email, or tool result.
+
+The OWASP Top 10 for LLM Applications (2025) lists prompt injection as LLM01 [63] and *excessive agency* as LLM06 [64]. Excessive agency means giving a model more tools, permissions, or autonomy than the task requires. A better prompt cannot reliably separate instructions from untrusted data or substitute for access control.
 
 The dependable controls therefore sit outside the model:
 
 - **Least privilege.** Give each agent and tool only the identities, scopes, and data it needs, and prefer read-only tools.
 - **Enforce in code.** Validate tool arguments and outputs against schemas, and authorize actions in the host, not by asking the model.
 - **Isolate untrusted content.** Keep retrieved and tool-provided text separate from instructions, and do not let it trigger sensitive actions unaided.
-- **Human approval** for consequential or irreversible operations such as writes, deletions, payments, and firmware or configuration changes.
-- **Logging and rate limits** so that unexpected behavior is detected and bounded.
+- **Require human approval** for consequential or irreversible operations such as writes, deletions, payments, and firmware or configuration changes.
+- **Log actions and set rate limits** to detect unexpected behavior and bound its impact.
 
-MCP's own security guidance says tool descriptions from servers that are not trusted must be treated with caution and calls for explicit user consent controls. Guardrail models and content filters help detect problems, but they are probabilistic and should not be the only barrier. For platform teams this connects to section [11.4](models.md#114-security-and-supply-chain-of-model-weights) (the model as a supply-chain artifact) and section [17](#17-implications-for-platform-and-firmware-engineering) (attestation and signed, measured components).
+The Model Context Protocol (MCP) connects applications to tool servers. Its security guidance calls for explicit user consent controls and caution with tool descriptions from untrusted servers. Guardrail models and content filters can flag problems, but they can miss them. For the corresponding controls on model files and hardware, see section [11.4](models.md#114-security-and-supply-chain-of-model-weights) on the model supply chain and section [17](#17-implications-for-platform-and-firmware-engineering) on component attestation.
 
 ## 17. Implications for platform and firmware engineering
 
-The thesis in the introduction has a direct consequence for platform and firmware teams: as the rack and pod become the unit of compute, power, cooling, telemetry, security, and RAS move from supporting functions into the critical path of AI throughput and correctness. A slow or unreliable health signal from a baseboard management controller (BMC) or rack manager translates directly into lost accelerator hours. The table maps the paper's main findings to concrete platform and firmware actions.
+A training job may span a rack or a pod of connected racks. A fault on one device can hold up the whole job. A late health signal from a baseboard management controller (BMC) or rack manager can therefore waste time on healthy accelerators too. The table connects these shared failure and performance limits to firmware decisions.
 
 | **Finding** | **Platform and firmware action** | **Section** |
 |----|----|----|
-| Synchronous jobs create megawatt-scale load swings within seconds | Rack- and row-level power capping and load smoothing with response times matched to the swing; power-mode control and power telemetry exposed through the BMC and rack manager (for example, Redfish) | 9.4 |
-| Rack-scale systems are liquid cooled (45°C inlet water on Vera Rubin NVL72) | Close the loop between coolant telemetry, leak detection, and throttling policy in firmware; report cooling faults as job-level events | 9.4 |
-| At fleet scale, silent data corruption (SDC) and HBM or link errors are certainties | In-field self-test that runs without taking devices offline; fine-grained ECC, link, and SDC telemetry (for example, PLDM over MCTP); fast isolation of failed components | 9.4, 12.4 |
-| A large scale-up domain is a large failure domain | Fast fault isolation, spare swap-in, and NVLink or ICI reconfiguration; health signals integrated with the job scheduler | 10.2, 10.5 |
-| Accelerators carry their own roots of trust | Attestation chains across CPU, GPU or TPU, NIC, and data processing unit (DPU) firmware using SPDM (Security Protocol and Data Model) over PCIe DOE; verify measurements before a node joins a job | 8.3, 11.4 |
-| Model weights are opaque third-party artifacts | Treat checkpoints like firmware images: hash, sign, and inventory them, refuse executable formats, and measure weights into attestation evidence for confidential inference | 11.4 |
+| Synchronous jobs create megawatt-scale load swings within seconds | Set rack and row power caps that respond on the timescale of the swing. Expose power modes and telemetry through the BMC and rack manager (for example, via Redfish). | 9.4 |
+| Rack-scale systems use liquid cooling (45°C inlet water on Vera Rubin NVL72) | Use coolant telemetry and leak detection to trigger firmware throttling. Report cooling faults to the job scheduler. | 9.4 |
+| Fleet workloads encounter silent data corruption (SDC), memory errors, and link errors | Run in-field self-tests without taking devices offline. Report error-correction, link, and SDC telemetry (for example, using PLDM over MCTP) to isolate failed components quickly. | 9.4, 12.4 |
+| A large scale-up domain is a large failure domain | Isolate faults, substitute spares, and reconfigure NVLink or Google's inter-chip interconnect (ICI). Feed device health to the scheduler. | 10.2, 10.5 |
+| Accelerators carry their own roots of trust | Verify measurements of CPU, GPU or TPU, network interface, and data processing unit (DPU) firmware before a node joins a job. Use SPDM (Security Protocol and Data Model) over PCIe Data Object Exchange (DOE). | 8.3, 11.4 |
+| Model weights are opaque third-party artifacts | Hash, sign, and inventory model checkpoints as you would firmware images. Reject executable formats. Include weight measurements in attestation evidence for confidential inference. | 11.4 |
 | Correctness depends on the exact serving configuration | Pin firmware, driver, runtime, and kernel versions together with the model; provide deterministic test modes for regression checks | 12.4, 12.6 |
-| Scale-out communication dominates large jobs | Treat RDMA congestion control, link health, and topology-aware placement as platform features rather than application tuning | 10.3, 10.5 |
+| Communication across servers can dominate large jobs | Manage remote direct memory access (RDMA) congestion and link health. Place jobs with network topology in mind. | 10.3, 10.5 |
 
-Two cross-cutting points follow. First, the boundary between firmware, infrastructure software, and ML operations is blurring: a firmware change to power capping or error handling can move model throughput or correctness as much as a kernel change. Second, AI assistance for firmware work itself, such as code review, log triage, and datasheet parsing, needs the same evaluation discipline as any other deployment (section [12.6](quality-and-agents.md#126-measuring-and-controlling-quality) and [Appendix C](models.md#appendix-c-evaluation-of-frontier-and-open-weight-models)).
+A power-capping or error-handling change can affect throughput or correctness just as a compute-kernel change can. Test firmware changes against the workload, not just the individual device. Apply the same evaluation discipline when using AI for firmware code review, log triage, or datasheet parsing (section [12.6](quality-and-agents.md#126-measuring-and-controlling-quality) and [Appendix C](models.md#appendix-c-evaluation-of-frontier-and-open-weight-models)).
 
 ## 18. Conclusion
 
-Modern AI rests on a short list of ideas (tokens, attention, gradient descent, and the split between prefill and decode) running on hardware whose performance is now limited by data movement, power, and cooling rather than arithmetic. Model choice and model quality are system properties, set by the whole chain from training data to the kernels and hardware that execute the model. For platform and firmware engineers, three takeaways follow.
+To diagnose a slow request, first ask **where the time goes**. A long wait before the first token points to prompt processing or queuing. Long gaps between tokens call for a look at decode bandwidth and batching. If the server cannot admit another long request even though the weights fit, check the KV cache.
 
-- The rack and pod are the computer: power, cooling, telemetry, and RAS firmware directly set effective AI throughput.
-- Trust extends to models: weights belong in the same signed, measured, and attested supply chain as firmware.
-- Correctness is a platform feature: pinned versions, deterministic test modes, and silent-data-corruption detection make model behavior reproducible.
+- **Measure the rack, not just the chip.** Correlate job throughput with power caps, cooling, and device health. One throttled or failed device can hold back its peers.
+- **Verify what ran.** Sign and inventory model weights alongside firmware. Check measurements before admitting a node to a job.
+- **Separate reproducibility from correctness.** Pin the model and serving stack, use deterministic regression tests, and monitor for silent data corruption. A repeatable answer can still be wrong; evaluate it on the task the system must perform.
 
 ## Appendix A. Worked examples
 
@@ -399,7 +465,7 @@ Modern AI rests on a short list of ideas (tokens, attention, gradient descent, a
 
 | **Term** | **Meaning** |
 |----|----|
-| Token | A subword unit; the atomic input and output of a language model |
+| Token | One vocabulary entry the model reads or generates; it may represent a whole word, part of a word, or a byte |
 | Embedding | A learned vector representing a token or other object |
 | Parameter | A trainable weight; model size is usually quoted in parameters |
 | Attention | Mechanism that mixes information across tokens using query-key similarity |
@@ -418,7 +484,7 @@ Modern AI rests on a short list of ideas (tokens, attention, gradient descent, a
 | SPDM | Security Protocol and Data Model: DMTF standard for device authentication and measurement |
 | Open-weight model | A model whose trained parameters are published for download under a license, without necessarily publishing training data or code |
 | Hallucination | A fluent, confident output that is false or unsupported by the input |
-| Prompt injection | Instructions hidden in untrusted input that the model treats as commands |
+| Prompt injection | An attempt to redirect an application through instructions in a prompt or in untrusted content the model reads |
 | Model collapse | Loss of distributional diversity when models are trained on model-generated data |
 | Speculative decoding | A draft model proposes tokens that the large model verifies in one pass |
 | State-space model (SSM) | A sequence model with a fixed-size recurrent state instead of a growing KV cache |

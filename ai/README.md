@@ -1,9 +1,9 @@
 # AI for platform engineers
 
-**Start with [AI fundamentals](basics.md).** Follow a token through training and inference, then see what that work demands of the hardware and firmware that run it.
+Start with [AI fundamentals](basics.md) to see how a model learns from tokens and generates an answer one token at a time.
 
-Choose a companion guide by the question you need to answer:
+The other chapters answer three engineering questions:
 
-- [Hardware and scaling](hardware-and-scaling.md): Where is the bottleneck, and how will a longer prompt or a larger batch change latency, cost, and energy use?
-- [Open-weight and closed models](models.md): When should you host a model yourself rather than use an API, and which models belong on your shortlist?
-- [Model quality and agents](quality-and-agents.md): When an answer is wrong, how can you tell whether the problem is the model, the context it received, or a tool it used?
+- [Hardware and scaling](hardware-and-scaling.md): Is the accelerator waiting on arithmetic, memory, or the network?
+- [Open-weight and closed models](models.md): Should you host the model or use a provider's API?
+- [Model quality and agents](quality-and-agents.md): Did the wrong answer come from the model, the context, or a tool?

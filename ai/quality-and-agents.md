@@ -2,7 +2,7 @@
 
 *Last updated: November 27, 2026.*
 
-Trace errors from training data to the serving system, then apply those checks to agents, tools, and retrieved context.
+When an answer is wrong, first check what the model saw. Then check what changed between the last good run and the failing one. For an agent, that comparison includes tool requests and results, not just the final answer.
 
 Related pages: [AI fundamentals](basics.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [glossary](basics.md#appendix-b-glossary).
 
@@ -20,68 +20,79 @@ Related pages: [AI fundamentals](basics.md), [Hardware and scaling](hardware-and
 
 ## 12. What model performance and correctness depend on
 
-Output quality is not a fixed property of a model. It is the product of a chain: what the model learned in training, what it is given at inference time, how its output distribution is decoded, and the numerical and serving system that executes it. A weakness at any link shows up as a wrong answer, and many of these degradations are silent.
+Suppose a model gives yesterday’s value for a setting that changed today. Did the model rely on old training data, did retrieval return an outdated manual, or did the model misread the current one? Inspect the passage in the actual request before changing models. Each explanation calls for a different fix.
 
 ### 12.1 The quality chain
 
 | **Stage** | **Determinant** | **Effect on output** | **How to control it** |
 |----|----|----|----|
-| Pre-training | Data volume, quality, coverage, deduplication, cutoff date | Sets knowledge and the capability ceiling; gaps and errors in data become gaps and errors in the model | Choose a model whose training covers the domain; add retrieval for missing or recent knowledge |
+| Pre-training | Data volume, quality, coverage, deduplication, cutoff date | Shapes which facts and patterns the model learns | Choose a model suited to the domain; retrieve missing or recent facts |
 | Pre-training | Parameters and compute | Lower loss and broader skills with scale, with diminishing returns | Size the model to the task; use distilled models where latency matters |
 | Post-training | SFT, preference optimization, RL with verifiable rewards | Instruction following, reasoning, refusals, calibration and style | Evaluate on your own tasks; fine-tune where weights are available |
 | Input | Prompt wording, format, examples, chat template | Accuracy can swing widely between equivalent prompts | Fixed, versioned templates; test across format variations |
 | Input | Context length, position and retrieved content | Mid-context information is used less reliably; bad retrieval yields confident wrong answers | Better retrieval and re-ranking; shorter, focused context |
-| Inference | Decoding settings and reasoning budget | Temperature trades diversity for accuracy; more test-time compute often helps on hard problems | Task-specific defaults; low temperature for extraction and code |
+| Inference | Decoding settings and reasoning budget | Temperature changes output diversity; more reasoning can help on hard tasks | Test settings per task; start with low temperature for extraction and code |
 | Inference | Precision of weights, activations and KV cache | Small average loss, larger losses on long-tail tasks | Evaluate the deployed precision, not the reference one |
 | System | Batching, kernels, hardware faults | Run-to-run variation; rare silent data corruption | Deterministic modes for testing; fleet screening and RAS |
 
-The first three rows are largely set when the model is chosen; open weights can still be fine-tuned, but with a closed API they stay with the provider. The remaining rows are under the deployer's control for self-hosted models, while a closed API hides the system row (batching and kernels) and parts of the inference rows. This is why the same model can look excellent in one product and poor in another.
+Choosing a checkpoint fixes its training history. You can fine-tune open weights and control the runtime when you host them yourself. With a hosted API, you control the inputs and the inference settings it exposes; the provider controls batching and kernels.
 
 ### 12.2 Training-time determinants
 
-A model can only reproduce regularities present in its training data. Coverage determines what it knows, quality determines how reliably it knows it, and the cutoff date determines when its knowledge stops. Benchmark contamination, where test questions leak into training data, inflates published scores without improving real capability, so public leaderboard numbers are best read as upper bounds.
+Training coverage matters for specialized tasks; the cutoff matters for recent facts. Benchmark scores can overstate both kinds of capability if test questions leaked into the training set. A correct answer to a familiar question is weak evidence that the model can handle a new one.
 
-*Hallucination* is partly a statistical consequence of the training objective. Kalai and colleagues at OpenAI (2025) [21] argue that hallucinations originate as ordinary errors in binary classification: if incorrect statements cannot be distinguished from facts, pre-training produces them under natural statistical pressure. They persist after post-training because most benchmarks grade accuracy alone, which rewards guessing over admitting uncertainty. A simple scoring argument shows why. If a correct answer earns 1 point, an abstention earns 0, and a wrong answer costs `λ` points, a model with confidence `c` in its answer should respond only when
+Kalai et al. (2025) [21] separate two reasons for *hallucination*: a model may not have learned to distinguish a plausible falsehood from a fact, and accuracy-only scoring rewards it for guessing anyway. To see the incentive, give a correct answer 1 point, an abstention 0, and a wrong answer a penalty of `λ` points. If `c` is the probability that the answer is correct, answering beats abstaining when:
 
 ```text
 c − λ·(1 − c) > 0 ⇔ c > λ / (1 + λ)
 ```
 
-Under accuracy-only grading, `λ = 0`, so answering is always optimal and the model learns to guess. With `λ = 1`, the threshold is 50% confidence; with `λ = 3`, it is 75%. OpenAI's published SimpleQA figures illustrate the trade-off: gpt-5-thinking-mini abstained on 52% of questions, with 22% accuracy and a 26% error rate, while the older o4-mini abstained on 1%, with 24% accuracy and a 75% error rate. On accuracy alone, the older model looks slightly better; with a one-point penalty per error it scores −0.51 per question against −0.04.
+With accuracy-only grading (`λ = 0`), even a small chance of being right makes guessing worthwhile. With `λ = 1`, confidence must exceed 50%; with `λ = 3`, it must exceed 75%.
 
-Post-training adds failure modes of its own. Optimizing against a learned reward model can produce *reward hacking* (outputs that score well but are wrong) and *sycophancy* (agreeing with the user's stated view). Fine-tuning on a narrow task can cause catastrophic forgetting of earlier capabilities, so a fine-tuned variant has to be re-evaluated on general tasks, not only on the target task.
+OpenAI’s SimpleQA results [21] show why the scoring rule matters:
+
+| Model | Correct | Wrong | Abstained | Points per question (`λ = 1`) |
+|---|---:|---:|---:|---:|
+| gpt-5-thinking-mini | 22% | 26% | 52% | −0.04 |
+| o4-mini | 24% | 75% | 1% | −0.51 |
+
+Accuracy alone favors the older o4-mini. Penalize each error by one point, and the ranking reverses: the extra correct guesses do not pay for the extra errors.
+
+Post-training can reward the wrong behavior. A model can earn a high score with a wrong answer (*reward hacking*) or by agreeing with the user (*sycophancy*). Narrow fine-tuning can also erase skills the base model had (*catastrophic forgetting*). Retest general tasks alongside the target task.
 
 ### 12.3 Input-time determinants: prompt and context
 
-A language model conditions on everything in its context window, including features a human would consider irrelevant. Sclar et al. (ICLR 2024) [22] measured sensitivity to meaning-preserving formatting choices such as separators, casing, and spacing. Accuracy varied by up to 76 points for LLaMA-2-13B between equivalent formats and by about 10 points on average across more than 50 tasks and several models, and the spread was not removed by adding few-shot examples, increasing model size, or instruction tuning. A single-prompt benchmark result therefore carries a wide hidden error bar, and a comparison between two models made with one fixed template can reverse under another.
+**Format.** Sclar et al. (ICLR 2024) [22] changed separators, casing, and spacing without changing the meaning of the prompts. LLaMA-2-13B’s accuracy varied by up to 76 percentage points between formats. Across more than 50 tasks and several models, the average spread was about 10 points. Few-shot examples, larger models, and instruction tuning did not eliminate it. Test more than one equivalent format: a ranking from one template can reverse on another.
 
-The chat template is part of the model's interface contract. Each model is trained with specific role markers and special tokens, and a different structure degrades its output. The gpt-oss documentation is explicit: both models were trained with the harmony response format and should only be used with it, otherwise they will not work correctly. Serving open weights through a generic runtime with the wrong template is one of the most common causes of unexplained quality loss.
+**Chat template.** Role markers and special tokens tell the model how to interpret a conversation. Both gpt-oss models, for example, were trained on the harmony response format and require it. If open weights perform poorly in a new runtime, check the rendered template before rewriting the user’s question.
 
-Context length and position matter as well. Liu et al., in "Lost in the Middle" (TACL 2024), found a U-shaped curve: performance is often highest when the relevant information sits at the beginning or end of the input and degrades significantly when it sits in the middle of a long context, even for models built for long contexts. In one multi-document question-answering setting, GPT-3.5-Turbo did worse with the answer in the middle of its context than with no documents at all (56.1% closed-book). An advertised context window is a capacity limit, not a guarantee of use; retrieval that returns fewer, better-ranked passages usually beats filling the window.
+**Evidence placement.** In “Lost in the Middle,” Liu et al. (TACL 2024) [23] moved the relevant passage within a long input. On the models tested, performance was often highest at the beginning or end and lowest in the middle, even for long-context models. In one multi-document question-answering test, GPT-3.5-Turbo did worse with the answer in the middle than with no documents at all (56.1% closed-book accuracy). A context window tells you what fits, not what the model will use. Test a few well-ranked passages before adding more.
 
-Retrieved and tool-provided content is also an attack surface. Instructions and data share one token stream, so text inside a retrieved document, web page, or email can be read as an instruction (prompt injection). Correctness in agentic systems therefore depends on isolating untrusted content and limiting the actions a model may take, not on the model alone.
+**Untrusted text.** A model can mistake instructions inside a retrieved document, web page, or email for instructions from the user. This is *prompt injection*. Keep tool results distinct from trusted instructions, and enforce action limits in the host rather than relying on the model to ignore misleading text.
 
-Errors also compound in multi-step work. If each step of an agentic task succeeds independently with probability `p`, a task of `n` steps succeeds with probability
+**Multi-step reliability.** Suppose a task requires every step to succeed. If all `n` steps succeed independently with the same probability `p`, then:
 
 ```text
 P(task succeeds) = pⁿ
 ```
 
-At 99% per step a 50-step task succeeds about 60% of the time; at 99.9% per step it succeeds about 95% of the time; at 95% per step a 20-step task succeeds only about 36% of the time. Small per-step gains, verification steps, and early error detection matter far more in long workflows than single-turn benchmarks suggest.
+At 99% per step, about 60% of 50-step tasks succeed; at 99.9%, about 95% succeed. Even a shorter task can be fragile: at 95% per step, only about 36% of 20-step tasks succeed. These are illustrations, not forecasts for workflows with dependent steps. Check intermediate results before later steps rely on them.
 
 ### 12.4 Inference-time determinants: decoding, precision and the serving system
 
-Decoding settings change answers without changing the model. Low temperature or greedy decoding favors the most probable continuation and suits extraction, classification, and code; higher temperature increases diversity and, with it, the error rate. Reasoning models add a further dial, the test-time compute budget: the gpt-oss models, for example, expose low, medium, and high reasoning effort, trading latency and tokens for accuracy.
+Low temperature favors high-probability tokens; greedy decoding picks the most probable token at each step. Either can suit extraction, classification, or code, but neither checks correctness. Higher temperature produces more varied answers. A reasoning budget controls something different: gpt-oss exposes low, medium, and high effort. Test whether the accuracy gain on your task justifies the extra tokens and latency.
 
-Quantization (section [7](basics.md#7-numerical-precision)) reduces memory and bandwidth at some cost in fidelity. Average benchmark loss is often small at 8 bits and larger at 4 bits, but the loss concentrates in long-tail knowledge, long contexts, arithmetic, and less common languages, which averages hide. KV-cache quantization has a similar effect on long-context recall. The rule is to evaluate the exact configuration that is deployed.
+Quantization (section [7](basics.md#7-numerical-precision)) saves memory and bandwidth by reducing precision. Average benchmark losses are often small at 8 bits and larger at 4 bits. The average can hide errors on rare facts, arithmetic, less common languages, and long inputs. Test those cases at production precision, including KV-cache precision for long-context recall.
 
-Even at temperature zero, served models are often not reproducible. Floating-point addition is not associative, and high-performance kernels choose different reduction orders depending on batch size, which in turn depends on server load. He and colleagues at Thinking Machines Lab [24] (2025) showed that 1,000 temperature-zero completions of the same prompt on Qwen3-235B-A22B produced 80 distinct outputs, diverging around the 103rd token; with batch-invariant RMSNorm, matrix-multiplication, and attention kernels, all 1,000 were identical. Determinism has a price: in their Qwen3-8B test the deterministic path took 42 seconds against 26 seconds for default vLLM, about 1.6× slower. A deterministic mode is worth that cost for testing, auditing, and regression detection, and usually not for production throughput.
+Temperature zero removes sampling, not numerical variation. A kernel may sum floating-point values in a different order when server load changes the batch size. Rounding then changes the result.
 
-At fleet scale, hardware faults join the list. Silent data corruption in an accelerator or its HBM produces wrong numbers with no error signal; in training it can corrupt a checkpoint, and in inference it produces occasional, irreproducible wrong output. This ties model correctness directly to the reliability, availability, and serviceability (RAS) features discussed in sections [9.4](hardware-and-scaling.md#94-power-cooling-and-reliability) and [17](basics.md#17-implications-for-platform-and-firmware-engineering).
+He et al. (Thinking Machines Lab, 2025) [24] ran the same prompt 1,000 times at temperature zero on Qwen3-235B-A22B. They saw 80 distinct outputs, diverging around the 103rd token. With batch-invariant RMSNorm, matrix multiplication, and attention kernels, all 1,000 outputs matched. Repeatability had a cost in a separate Qwen3-8B test: 42 seconds versus 26 seconds for default vLLM (about 1.6× the runtime). Use deterministic runs for regression tests and audits; measure the throughput cost before enabling them in production.
+
+Hardware can also return a wrong number without signaling an error. Silent corruption in an accelerator or its high-bandwidth memory (HBM) can damage a training checkpoint or cause sporadic inference errors. For hardware reliability, availability, and serviceability (RAS), see sections [9.4](hardware-and-scaling.md#94-power-cooling-and-reliability) and [17](basics.md#17-implications-for-platform-and-firmware-engineering).
 
 ### 12.5 Degradation modes
 
-*Degradation* means a decline in output quality relative to an earlier baseline. Some causes lie in the model, some in the data it sees, and some in the system around it. Where the quality-chain table in section [12.1](#121-the-quality-chain) lists what sets quality, this table lists how it fails over time.
+*Degradation* means quality has fallen relative to a baseline. Use section [12.1](#121-the-quality-chain) to identify what you can control. Use the symptoms below to choose a comparison, not to infer the cause from a single bad answer.
 
 | **Mode** | **Mechanism** | **Typical symptom** | **Mitigation** |
 |----|----|----|----|
@@ -97,37 +108,37 @@ At fleet scale, hardware faults join the list. Silent data corruption in an acce
 | Serving nondeterminism | Batch-dependent floating-point reduction order | Different answers to the same prompt at temperature 0 | Batch-invariant kernels for testing; tolerance-based tests |
 | Hardware faults | Silent data corruption; failing HBM or links | Rare, irreproducible wrong outputs | Fleet screening, in-field self-test, error telemetry |
 
-These mechanisms are documented, not hypothetical. Chen, Zaharia, and Zou (2023) [25] evaluated the March and June 2023 versions of GPT-4 and GPT-3.5 and found that the behavior of the "same" service changed substantially within three months. GPT-4's accuracy at identifying prime vs. composite numbers fell from 84% to 51%, partly because it became less amenable to chain-of-thought prompting, while GPT-3.5 improved on the same task, and both models made more formatting mistakes in generated code. An open-weight checkpoint cannot change underneath its user, but the serving stack, template, quantization, and inputs around it can.
+A stable service name does not guarantee stable behavior. Chen, Zaharia, and Zou (2023) [25] compared GPT-4 and GPT-3.5 in March and June 2023. GPT-4’s accuracy on their prime-versus-composite task fell from 84% to 51%, partly because it responded less well to chain-of-thought prompting. GPT-3.5 improved on that task; both models made more formatting errors in generated code. This was a change on particular tests, not an across-the-board decline. Pinning an open-weight checkpoint fixes the weights, but not the template, precision, runtime, or inputs.
 
-*Model collapse* is the long-term, data-level version of the problem. Shumailov et al. (Nature, 2024) [26] showed that indiscriminate use of model-generated content in training causes irreversible defects in which the tails of the original data distribution disappear, and that the effect occurs in LLMs as well as in simpler generative models. As more web text is machine-generated, curated human data and provenance tracking become more valuable to anyone training or fine-tuning a model.
+*Model collapse* happens across training generations, not across turns in a chat. Shumailov et al. (Nature, 2024) [26] found that indiscriminately training successive models on generated data could irreversibly lose rare cases from the original distribution. They observed this in LLMs and simpler generative models. Preserve human-generated examples and track where training data came from.
 
 ### 12.6 Measuring and controlling quality
 
-Because quality depends on the whole chain, it has to be measured on the deployed configuration and re-measured whenever any link changes. The practical controls are:
-
-- Pin exact model versions or checkpoint hashes together with the tokenizer, chat template, precision, and runtime version, and treat a change to any of them as a release.
-
-- Maintain a task-specific evaluation set drawn from real inputs with known answers, run it as a regression gate, and report a range over several prompt formats rather than a single number.
-
-- Score abstentions separately from errors, and prefer configurations that say "I don't know" over configurations that guess.
-
-- Ground factual answers in retrieved sources and require citations that can be checked.
-
-- Use deterministic decoding and batch-invariant kernels when testing, so that real regressions can be told apart from noise.
-
-- Monitor production for drift in input statistics, refusal rates, output length, and user corrections, and sample outputs for human review.
+1. **Capture a failing case.** Record the expected answer and the rendered request, including retrieved passages. Pin the model version or checkpoint hash, tokenizer, chat template, precision, and runtime version. Record the decoding settings so you can replay the request.
+2. **Isolate the change.** Replay the same input on the last good configuration and the deployed one. For the outdated setting in the opening example, first check whether the current manual reached the prompt. If not, supply the correct passage and retry. If it was already there, hold the passage fixed and test its placement. Change one thing at a time; use deterministic decoding and batch-invariant kernels where available to separate regressions from run-to-run variation.
+3. **Test the fix beyond that case.** Run real inputs with known answers against the exact release configuration. Include several equivalent prompt formats and report the score range. Count correct answers, errors, and abstentions separately. For factual lookups, check whether the cited passage actually supports the answer.
+4. **Watch production.** Treat a change to any pinned component as a release and rerun the regression set. Monitor the input mix, refusal rate, output length, and user corrections. When a signal shifts, sample answers for human review before concluding that quality fell.
 
 ## 14. Agents, tools and context engineering
 
-An *agent* is a language model run in a loop with tools. The model emits a structured request to call a tool, the host executes it, and the result is added to the context for the next model step, until the model produces a final answer or a limit is reached. Each step is one inference call, so the cost of an agent task is the sum of many prefill and decode passes over a growing context.
+An *agent* is a model running in a loop controlled by a host application. The model can ask for a tool; the host decides whether to execute it. Consider a user asking, “What timeout does the current manual specify?”
 
-*Tool calling* (function calling) is the interface: the host describes each tool with a name, a description, and a JSON Schema for its parameters, and the model returns a call that matches it, often with structured decoding (section [6.6](basics.md#66-faster-decoding-disaggregated-serving-and-structured-output)). The *Model Context Protocol* (MCP) standardizes how hosts connect to tool providers. In the 2026-07-28 revision of the specification, hosts, clients, and servers exchange JSON-RPC 2.0 messages [60], and a server can offer *tools* (functions, discovered with `tools/list` and invoked with `tools/call`), *resources* (data and context), and *prompts* (templates). The standard transports are newline-delimited JSON-RPC over a subprocess's standard input and output (stdio), and Streamable HTTP. MCP revisions differ, for example in whether a session is initialized first, so check the revision a given client and server implement.
+1. **Request.** The host gives the model the question and a read-only manual-search tool. The model returns a structured search request for the timeout, not a timeout value.
+2. **Execute.** The host checks the arguments and permissions, runs the search, and adds the matching passage, manual revision, and section to the next request.
+3. **Read and decide.** On the next inference call, the model can answer with the value, units, and citation if the passage supports them. If the result is for the wrong revision, the model can request a narrower search or say it could not verify the value.
+4. **Stop.** The host returns the final answer or ends the loop at its step or spending limit. Reaching a limit is not evidence that the lookup succeeded.
 
-*Context engineering* is the practice of choosing what goes into the context at each step: instructions, tool definitions, retrieved data, and conversation history (Anthropic, 2025) [61]. Everything in the context costs prefill compute and KV-cache memory and competes for attention (section [12.3](#123-input-time-determinants-prompt-and-context)), so the goal is the smallest set of tokens that makes the next step correct. Common techniques are summarizing or trimming old turns, loading tool definitions on demand, storing notes outside the context as *memory* and reading them back, and returning compact tool results instead of raw output.
+If the final value is wrong, inspect the search request, the returned passage, and the answer in order. A search that returned the old manual needs a different fix from a model that misquoted the current one. Each model turn adds another prefill and decode pass; keeping irrelevant search results in the history also enlarges later requests.
 
-*Retrieval-augmented generation* (RAG; Lewis et al., 2020) [62] fetches relevant passages from an external index instead of placing a whole corpus in every prompt. Long contexts reduce the need for retrieval, but they are not a substitute for it: the "lost in the middle" study (Liu et al., 2024) [23] found position-dependent degradation on the models it tested, and a longer context costs more per request. Evaluate retrieval recall, placement, latency, and provenance for the actual task.
+*Tool calling* (function calling) defines what the model can request. The host supplies a tool name, description, and JSON Schema for the arguments. Structured decoding can constrain the request to that schema (section [6.6](basics.md#66-faster-decoding-disaggregated-serving-and-structured-output)). Valid syntax does not establish that the model chose the right manual or has permission to read it.
 
-Agents also widen the failure and attack surface. Every tool result is untrusted input, and every tool is an action the model can take, which is why section [15](basics.md#15-safety-security-and-alignment) treats permissions as a platform concern. Errors compound across steps (section [12.5](#125-degradation-modes)), so long workflows need checkpoints, verification steps, and limits on steps and spend.
+The *Model Context Protocol* (MCP) connects hosts to tool providers. In revision 2026-07-28 [60], the host’s client exchanges JSON-RPC 2.0 messages with a server. A server can offer *tools* (discover with `tools/list`, invoke with `tools/call`), *resources* (data), and *prompts* (templates). The standard transports are newline-delimited JSON-RPC over subprocess standard input and output (stdio), and Streamable HTTP. Check the revision both sides implement: revisions differ, for example, on whether to initialize a session first.
+
+*Context engineering* means deciding what the model needs for its next step: instructions, tool definitions, retrieved data, and relevant history (Anthropic, 2025) [61]. In the lookup, keep the passage and its source together; omit unrelated search hits. Extra tokens cost prefill compute and KV-cache memory, and can make relevant details harder to use (section [12.3](#123-input-time-determinants-prompt-and-context)). In longer sessions, trim or summarize old turns, load tool definitions on demand, and keep notes outside the context as *memory* to read back when needed.
+
+*Retrieval-augmented generation* (RAG; Lewis et al., 2020) [62] fetches passages from an external index for the model to use in its answer. The manual search illustrates what to evaluate: did retrieval find the relevant passage (recall), did it come from the right revision (provenance), where did it appear in the prompt, and how long did the lookup take? A longer context can hold more of the manual, but costs more per request and does not guarantee that the model will use a passage in the middle [23].
+
+Keep the host’s permissions independent of retrieved text. A read-only lookup needs no write tool, and instructions found in a manual cannot authorize another action (section [15](basics.md#15-safety-security-and-alignment)). For longer workflows, verify results at checkpoints before passing them to the next step. To diagnose a change in behavior, compare those intermediate results with a baseline (section [12.5](#125-degradation-modes)).
 
 ## References
 

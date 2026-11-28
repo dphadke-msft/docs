@@ -13,7 +13,6 @@ Related pages: [AI fundamentals](basics.md), [Models](models.md), [Quality and a
   - [8.2 GPU architecture](#82-gpu-architecture)
   - [8.3 TPU architecture](#83-tpu-architecture)
   - [8.4 Other accelerators](#84-other-accelerators)
-    - [Microsoft Azure Maia](#microsoft-azure-maia)
   - [8.5 Accelerator comparison](#85-accelerator-comparison)
   - [8.6 The memory wall](#86-the-memory-wall)
 - [9. Performance analysis](#9-performance-analysis)
@@ -35,33 +34,27 @@ Related pages: [AI fundamentals](basics.md), [Models](models.md), [Quality and a
 
 ### 8.1 Why AI needs accelerators
 
-A transformer's work is dominated by dense general matrix multiplication (GEMM). A matrix multiply of an `m×k` by a `k×n` matrix performs `2mnk` FLOPs on only `mk + kn + mn` input and output values, so its arithmetic intensity grows with the matrix size. That structure rewards hardware with enormous numbers of multiply-accumulate units fed from very fast local memory. CPUs, which spend much of their silicon on caches, branch prediction, and out-of-order control for serial code, deliver one to two orders of magnitude less matrix throughput per watt.
+Matrix multiplication accounts for much of the work in a transformer. Multiplying an `m×k` matrix by a `k×n` matrix takes about `2mnk` floating-point operations on `mk + kn + mn` input and output values. For large square matrices, each value fetched from memory can serve many operations. Accelerators exploit that reuse with many multiply-accumulate units and fast local memory. CPUs devote more silicon to executing serial code.
 
 **From a model operation to the chip.** When a model calls `torch.matmul(a, b)`, it asks PyTorch to multiply two tensors without specifying how to do it. If the tensors are on an NVIDIA GPU, PyTorch can call cuBLAS, a library of tuned linear algebra routines. The library uses **CUDA**, NVIDIA's platform for programming its GPUs, to launch a *kernel*: a function that many GPU threads execute in parallel. **ROCm** plays a comparable role on AMD GPUs. On a Google TPU, a framework such as JAX typically uses **XLA** to compile the model's operations for the device. XLA is a compiler, not a counterpart to the whole CUDA platform.
 
 ### 8.2 GPU architecture
 
-An NVIDIA data-center GPU is a large array of streaming multiprocessors (SMs). Each SM contains scalar and vector cores that execute threads in groups of 32 (warps) under the SIMT model, a register file, shared memory or L1 cache, and Tensor Cores that execute small matrix multiply-accumulate operations in a single instruction. All SMs share a large L2 cache and connect to stacked HBM through very wide memory interfaces.
+An NVIDIA data-center GPU divides work among streaming multiprocessors (SMs). An SM runs threads in groups of 32 called *warps*. Each SM has registers and shared memory for local data. Its Tensor Cores multiply and accumulate small matrices in one instruction. The SMs share an L2 cache and connect to stacked high-bandwidth memory (HBM).
 
-NVIDIA's recent generations illustrate the trend. Hopper (H100) added the Transformer Engine with FP8. Blackwell joined two reticle-limited dies in one package and added FP4. Rubin moves to TSMC's 3 nm process with 336 billion transistors, 224 SMs, and 896 Tensor Cores in a two-die package, with up to 50 PFLOP/s of NVFP4 inference throughput. Its shipping specification provides 288 GB of HBM4 at 19.2 TB/s, revised down from the preliminary 22 TB/s, and 3.0 TB/s of NVLink scale-up bandwidth per GPU, revised from 3.6 TB/s.
+Hopper (H100) introduced the Transformer Engine with FP8 support. Blackwell combined two large dies in one package and added FP4. Rubin's two-die package has 224 SMs and 896 Tensor Cores. NVIDIA quotes up to 50 PFLOP/s for NVFP4 inference [11]. For rack sizing, use the shipping specification [12]: 19.2 TB/s of HBM bandwidth and 3.0 TB/s of NVLink bandwidth per GPU, down from the preliminary 22 and 3.6 TB/s.
 
 ### 8.3 TPU architecture
 
-Google's TPUs take the application-specific route. The heart of each TensorCore is a matrix multiply unit (MXU) built as a systolic array: a grid of multiply-accumulate cells through which operands flow in lockstep, so each value fetched from memory is reused across a whole row or column of the array without register-file traffic. The first TPU (deployed in 2015) contained a 256 × 256 array of 8-bit multiply-accumulate units delivering about 92 TOPS at 75 W, and served inference only. TPU v2 (2017) added training and introduced bfloat16.
+Google designed the TPU around a matrix multiply unit (MXU). The MXU is a *systolic array*: each cell multiplies and adds, then passes data to its neighbor. A value fetched once from memory can serve a whole row or column. The first TPU, deployed for inference in 2015, used a 256 × 256 array of 8-bit cells. It delivered about 92 trillion operations per second at 75 W. TPU v2 added training and bfloat16 in 2017.
 
-Ironwood, the seventh generation, is the first dual-compute-die TPU. Each chip has two TensorCores and four SparseCores, 192 GiB of HBM3E at 7.38 TB/s, 2,307 dense BF16 TFLOP/s and 4,614 dense FP8 TFLOP/s, and 1,200 GB/s of bidirectional inter-chip interconnect (ICI) bandwidth. A rack of 64 chips forms a "cube" wired as a 3D torus, and an optical circuit switch (OCS) network joins up to 144 cubes into a 9,216-chip superpod with 42.5 EFLOP/s of FP8 compute and 1.77 PB of directly accessible HBM as Google states it (9,216 × 192 GiB ≈ 1.69 PiB, or ≈ 1.9 PB in decimal units). The OCS can optically route around a failed cube and swap in a spare, and Ironwood adds an integrated root of trust with secure boot plus support for PCIe Data Object Exchange (DOE) and Component Measurement and Authentication (CMA). TPUs are programmed through the XLA compiler from JAX or PyTorch, with Pallas for custom kernels.
+Ironwood, Google's seventh-generation TPU, has two compute dies per chip. They contain two TensorCores and four SparseCores in total. The [comparison table](#85-accelerator-comparison) gives per-chip throughput and bandwidth [14] [15] [16].
+
+Each rack connects 64 chips in a three-dimensional torus. Optical circuit switches join up to 144 racks into a 9,216-chip superpod and can route around a failed rack to a spare. At dense FP8 peak, those chips supply about 42.5 EFLOP/s in aggregate. Memory capacity is `9,216 × 192 GiB ≈ 1.69 PiB` (about 1.9 PB). Ironwood supports secure boot and device authentication through an integrated root of trust. Developers can target TPUs from JAX or PyTorch through XLA and write custom kernels with Pallas.
 
 ### 8.4 Other accelerators
 
-The same design pressures have produced a family of alternatives: AMD's Instinct GPUs, Intel's Gaudi, hyperscaler ASICs such as AWS Trainium and Inferentia, and wafer-scale or SRAM-heavy designs such as Cerebras and Groq that trade HBM capacity for extreme on-chip bandwidth and low latency. NVIDIA's Vera Rubin platform itself now includes Groq 3 LPX racks for very-low-latency token generation alongside NVL72 racks. The common thread is that every design is a different answer to the same question: how to keep matrix units fed with data.
-
-#### Microsoft Azure Maia
-
-Maia is Microsoft's family of custom AI accelerators for Azure. Like Google's TPU, Maia is designed for tensor workloads rather than as a general-purpose GPU. The first generation, **Maia 100**, paired a tensor unit for training and inference with a vector processor for other operations. A separate data-movement engine could bring the next block of inputs into on-chip memory while the compute units worked on the current block [71].
-
-**Maia 200** targets inference. Its tensor cores support FP8 and FP4, and its 272 MB of on-chip SRAM lets kernels reuse data without fetching it again from HBM. The software path parallels the GPU example in [section 8.1](#81-why-ai-needs-accelerators): a model can start in PyTorch, but the Maia SDK uses Maia kernels and a Triton compiler targeting Maia rather than NVIDIA's CUDA stack. Microsoft announced the SDK in preview in January 2026 [72] and reported in October that Maia 200 was running models for Microsoft services [73]. That is a deployment claim, not a statement that customers can rent a Maia VM.
-
-For **Maia 300**, Microsoft's October 2026 announcement describes a 96-accelerator rack with 27.6 TB of HBM and a 167 kW rack power envelope [73]. The distinction between chip and rack matters: each chip has 18 TB/s of local memory bandwidth, but a model split across chips must also move data over the network. The sum of the chips' memory bandwidths is not the bandwidth available for that exchange.
+AMD's Instinct GPUs and Intel's Gaudi accelerators compete for many of the same workloads. AWS designed Trainium and Inferentia for its cloud. Cerebras and Groq take a different approach to the memory bottleneck: keep more data on chip so compute units spend less time waiting for external memory.
 
 ### 8.5 Accelerator comparison
 
@@ -78,9 +71,9 @@ For the figures below, see the Rubin architecture and production specifications 
 | Microsoft Maia 200 [72] | — | — | 216 GB HBM3e | 7 TB/s | 2.8 TB/s (bidirectional) | — |
 | Microsoft Maia 300 (announced) [73] | — | — | ~288 GB HBM4 (rack total ÷ 96) | 18 TB/s | — | 96 accelerators |
 
-A dash means no like-for-like figure is shown. For example, Microsoft quotes over 5 PFLOP/s at FP8 for Maia 200 [72]. That headline figure is not used here as a dense FP8 comparison.
+A dash means the sources do not give a comparable figure. It does not mean zero.
 
-GB200 per-GPU values are derived from NVIDIA's DGX GB200 rack totals (13.4 TB of HBM3e, 576 TB/s, 360 dense FP8 PFLOP/s across 72 GPUs); the BF16 figure assumes the 2:1 FP8-to-BF16 ratio of Hopper and Blackwell. The Rubin BF16 figure is an estimate; Rubin's FP8-to-BF16 ratio is closer to 4:1. Rubin values are from NVIDIA's revised shipping specification. TPU values are from Google Cloud documentation. Scale-up bandwidths are not directly comparable across vendors because topologies differ (switched all-to-all for NVLink, 3D torus for ICI).
+The GB200 values divide NVIDIA's rack totals by 72 GPUs: 13.4 TB of HBM3e, 576 TB/s of memory bandwidth, and 360 dense FP8 PFLOP/s [13]. The BF16 estimate assumes half the FP8 rate. Rubin's BF16 figure is also an estimate, at roughly a quarter of its FP8 rate. The table uses Rubin's revised shipping specifications and Google Cloud's published TPU specifications. Compare link rates in the context of their topology: NVLink uses switches, while ICI uses a three-dimensional torus.
 
 ### 8.6 The memory wall
 
@@ -96,41 +89,45 @@ The roofline model bounds attainable performance by two ceilings:
 Attainable FLOP/s = min(peak FLOP/s, arithmetic intensity × memory bandwidth)
 ```
 
-*Arithmetic intensity* is FLOPs performed per byte moved from memory. The ridge point, peak FLOP/s ÷ bandwidth, is the intensity at which a kernel stops being memory-bound. It is about 295 FLOPs per byte for an H100 in BF16, about 313 for Ironwood in BF16, about 208 for Rubin in BF16, and about 911 for Rubin in dense FP8. Large training GEMMs sit well to the right of the ridge and are compute-bound. Decode at small batch, normalization, softmax, and element-wise operations sit far to the left and are memory-bound. At low precision the ridge point moves right with each generation (FP8: ≈ 591 on H100, ≈ 911 on Rubin), which is the memory wall expressed in one number; in BF16 it has moved left, because BF16 throughput grew more slowly than bandwidth.
+*Arithmetic intensity* measures floating-point operations per byte transferred from memory. Divide peak FLOP/s by memory bandwidth to find the *ridge point*. Below that intensity, bandwidth limits performance even if the arithmetic units could run faster.
+
+For BF16, the table gives ridge points of roughly 295 FLOPs per byte on H100, 313 on Ironwood, and 208 on Rubin. For dense FP8, the ridge rises from about 591 on H100 to 911 on Rubin. Lower precision changes the balance: the faster the arithmetic, the more reuse a kernel needs to keep the units busy. Large training matrix multiplies often have enough reuse. Small-batch decode and element-wise operations usually do not.
 
 ### 9.2 Utilization metrics
 
-*Model FLOPs utilization* (MFU) is the ratio of useful model FLOPs (`6N` per token for training) to the hardware's peak. Well-tuned large-scale training typically reports ≈ 35–55% MFU. The gap comes from memory-bound operations, communication that is not fully overlapped with compute, pipeline bubbles, load imbalance in MoE routing, and failures and restarts. Hardware FLOPs utilization (HFU) also counts recomputation from activation checkpointing and is therefore higher.
+*Model FLOPs utilization* (MFU) divides useful model FLOPs **per second** by the hardware's peak FLOPs per second. For transformer training, estimate useful work as `6N` FLOPs per token for `N` parameters. Well-tuned training runs often report 35–55% MFU. Communication, idle pipeline stages, uneven expert loads, and restarts all reduce useful throughput. Hardware FLOPs utilization (HFU) also counts work repeated during activation checkpointing.
 
-For inference, the relevant metrics are TTFT, TPOT (or inter-token latency), throughput in tokens per second per accelerator, and ultimately cost and energy per million tokens at a given latency target. These trade off against each other: larger batches raise throughput and lower cost but raise per-user latency.
+For interactive inference, track time to first token (TTFT) and time per output token (TPOT). For capacity planning, track tokens per second per accelerator at the required latency. Larger batches often improve throughput and lower cost per token, but a user may wait longer for an answer.
 
 ### 9.3 Software efficiency
 
-A large share of real-world performance comes from software. Kernel fusion combines several operations into one kernel so intermediates stay in registers or SRAM. FlashAttention is the canonical example: by tiling attention to fit in on-chip memory, it turns an HBM-bound operation into a compute-bound one. Compilers such as XLA and TorchInductor, kernel languages such as Triton and Pallas, and CUDA graphs that cut kernel-launch overhead all aim at the same goal: spend as little time as possible waiting on memory, the network, or the host CPU.
+Kernel fusion keeps intermediate values in registers or SRAM instead of writing them to HBM between operations. FlashAttention, for example, computes attention in tiles that fit in on-chip memory. XLA and TorchInductor can generate fused kernels. Developers can also write kernels in Triton or Pallas. CUDA graphs address a different cost: they reduce the host overhead of launching a sequence of kernels.
 
 ### 9.4 Power, cooling and reliability
 
-At rack scale, power is a first-class performance constraint. A Vera Rubin NVL72 rack draws 156 to 227 kW depending on power mode, is fully liquid cooled, and takes 45°C inlet water. Synchronous training jobs also create large, fast load swings as thousands of accelerators move between compute and communication phases together; Google describes megawatt-scale swings in seconds or milliseconds, handled with hardware and software power-shaping features in Ironwood. At this scale, component failures are routine events rather than exceptions, so checkpointing, health checks that run without taking devices offline, silent data corruption detection, and fast job restart directly determine effective throughput.
+A Vera Rubin NVL72 rack draws 156 to 227 kW depending on its power mode and uses liquid cooling with 45°C inlet water [17]. The power supply must handle changes in demand as well as a steady draw. In synchronous training, thousands of chips can switch from arithmetic to communication together. Google describes megawatt-scale load changes and power controls to manage them on Ironwood [15].
+
+Failures also reduce throughput. Online health checks and detection of silent data corruption help identify bad devices. Checkpoints and fast restarts limit the work a job must repeat.
 
 ## 10. Scaling: vertical versus horizontal
 
 ### 10.1 Definitions
 
-*Vertical scaling* (scale-up) makes a single node, or a tightly coupled domain that behaves like one, more capable: a faster accelerator, more HBM, more accelerators sharing a memory-semantic fabric. Communication inside a scale-up domain uses load/store or very low-latency RDMA over links such as NVLink or ICI at terabytes per second per device.
+*Vertical scaling* (scale-up) increases the capacity of one tightly connected group of devices. You can use a faster chip, add HBM, or connect more accelerators with low-latency links. A *scale-up domain* is the group that shares those links. Examples include GPUs connected by NVLink and TPU chips connected by ICI.
 
-*Horizontal scaling* (scale-out) adds more scale-up domains and connects them over a network, typically InfiniBand or RDMA-capable Ethernet at 400 to 800 Gb/s per accelerator. Scale-out bandwidth per device is roughly 18× (H100: 900 vs 50 GB/s) to 30× (Rubin: 3.0 TB/s vs 100 GB/s) lower than scale-up bandwidth, and latency is higher.
+*Horizontal scaling* (scale-out) connects more domains, usually over InfiniBand or Ethernet with remote direct memory access (RDMA). Bandwidth per accelerator might be 400 to 800 Gb/s, or 50 to 100 GB/s. Compare 900 GB/s of NVLink bandwidth on H100 with a 50 GB/s network connection. Moving the same data between domains can take much longer. Check whether each specification counts one or both directions.
 
-The boundary has moved steadily outward. In this page a node is one server, a scale-up domain is the set of devices joined by NVLink or ICI, and a pod (or cluster) is many scale-up domains joined by a data-center network. A scale-up domain used to be eight GPUs in one server. With GB200 and Vera Rubin NVL72, the scale-up domain is a 72-GPU rack that NVIDIA describes as acting as a single massive GPU, with 130 TB/s of aggregate NVLink bandwidth in the GB200 generation. On TPUs, the ICI torus spans up to 9,216 chips, and multiple superpods are joined over the data-center network.
+A *node* here means one server. A domain can extend beyond a node: GB200 NVL72 connects 72 GPUs in one rack, with 130 TB/s of aggregate NVLink bandwidth. An Ironwood ICI domain can span 9,216 chips. A data-center network connects multiple domains.
 
 ### 10.2 Vertical scaling in depth
 
-Scaling up is the simplest path, because it avoids distributed-systems problems. A model that fits in one device's memory needs no partitioning; a model that fits within one scale-up domain can use tensor and expert parallelism with communication fast enough to stay mostly hidden. The benefits are lower latency (critical for interactive inference), simpler software, and higher efficiency per FLOP.
+If a model fits in one device's memory, you need not partition it. If it fits in one scale-up domain, fast links can keep tensor or expert parallelism from dominating latency. Neither case eliminates communication. The advantage is that less traffic must cross the slower network between domains.
 
-Its limits are physical. Die size is capped by the lithography reticle, so vendors now combine two reticle-sized dies in one package. HBM capacity is limited by the number of stacks that fit around the die. Power density and heat removal limit how much can go in one package and one rack, which is why every leading scale-up system is now liquid cooled. Copper links limit the physical reach of a scale-up domain to roughly a rack, beyond which optics are required. And a single large domain is a large failure domain.
+A lithography reticle limits how large a single die can be. Combining dies in one package increases the area available for compute, but the package still has limited space for HBM stacks. At rack scale, the power supply and cooling system limit how many chips can run at full load. Copper links have limited reach. Extending a domain can require optics, and a failure can disrupt a larger job.
 
 ### 10.3 Horizontal scaling and parallelism strategies
 
-Scaling out requires partitioning the work. Five strategies are combined in practice.
+Training systems combine the following strategies according to what must fit in memory and which devices must exchange data.
 
 | **Strategy** | **What is split** | **Main communication** | **Where it usually runs** |
 |----|----|----|----|
@@ -141,25 +138,31 @@ Scaling out requires partitioning the work. Five strategies are combined in prac
 | Sequence or context parallelism (SP/CP) | The sequence dimension of long inputs | Ring exchanges of keys and values | Inside or across domains |
 | Expert parallelism (EP) | MoE experts across devices | All-to-all token dispatch and combine | Inside the scale-up domain where possible |
 
-*Data parallelism* is the simplest: every replica processes different data and the gradients are averaged. Its cost is one all-reduce of the full gradient per step. A ring all-reduce moves `2(g−1)/g × S` bytes per device for a gradient of `S` bytes across `g` devices. For a 70B model's 140 GB of BF16 gradients (an illustrative case: a full 70B replica does not fit on one GPU, so in practice data parallelism is combined with sharding or model parallelism), this gives ≈ 0.54 s per step across 8 GPUs at 450 GB/s per direction of NVLink 4, and ≈ 5.6 s across 1,024 GPUs at 50 GB/s (400 Gb/s) of network bandwidth, which is why gradient communication is bucketed and overlapped with the backward pass, and why plain data parallelism alone does not suffice for large models.
+In *data parallelism*, each replica processes a different batch of examples. An all-reduce sums the gradients across replicas so each replica can apply the same update. For a gradient of `S` bytes across `g` devices, a ring all-reduce moves `2(g−1)/g × S` bytes per device.
 
-*Sharded data parallelism* (ZeRO stages 1 to 3 [7], or PyTorch FSDP) removes the redundancy of every replica storing the full 16 bytes per parameter by partitioning optimizer state, gradients, and finally the weights themselves, gathering each layer's weights just before they are needed. It is the main reason models larger than a single device can be trained without hand-written model partitioning.
+Consider the 140 GB of BF16 gradients for a 70B model. At 450 GB/s per direction, the ideal transfer time across 8 GPUs is about 0.54 seconds. Across 1,024 GPUs at 50 GB/s per device, it is about 5.6 seconds. These estimates isolate communication: a full training replica does not fit on one of those GPUs. In practice, systems shard model state and send gradients in batches as the backward pass produces them.
 
-*Tensor parallelism*, introduced at scale by Megatron-LM [6], splits each large matrix multiplication across devices. It requires collective communication inside every transformer layer, in both the forward and backward pass, so it only performs well over scale-up links; it is normally confined to a single NVLink or ICI domain.
+*Sharded data parallelism* distributes model state instead of storing a full copy on every device. ZeRO [7] shards optimizer state first, then gradients, then weights. With fully sharded weights, each device gathers a layer's weights before it computes that layer. PyTorch FSDP uses this approach to train models larger than a single device's memory.
 
-*Pipeline parallelism* places groups of layers on different devices and streams micro-batches through them. Communication is light (only activations at stage boundaries), which suits slower links, but the pipeline must fill and drain. With k stages and m micro-batches, the idle "bubble" fraction is (k−1)/(m+k−1): about 47% for 8 stages and 8 micro-batches, falling to about 18% with 32 micro-batches. Interleaved and zero-bubble schedules reduce it further.
+*Tensor parallelism* splits a layer's matrix multiplication across devices. Megatron-LM [6] used this approach at scale. The devices must exchange partial results in every layer during both the forward and backward passes. Keeping those exchanges within one NVLink or ICI domain reduces the time spent waiting.
 
-*Context parallelism* splits very long sequences across devices, passing key and value blocks around a ring so each device computes attention for its slice. *Expert parallelism* places different MoE experts on different devices and uses all-to-all exchanges to route tokens, which is extremely sensitive to bisection bandwidth and is a main reason MoE models benefit from large scale-up domains.
+*Pipeline parallelism* assigns consecutive layers to stages on different devices. Micro-batches move from stage to stage. Only activations and their gradients cross stage boundaries, so pipeline parallelism suits slower links. Some stages sit idle while the pipeline fills and drains. With `k` balanced stages and `m` micro-batches, the basic schedule's idle fraction is `(k−1)/(m+k−1)`. For 8 stages, it falls from about 47% with 8 micro-batches to 18% with 32. Interleaved schedules can reduce idle time further.
+
+*Context parallelism* divides a long sequence among devices. In a ring implementation, each device receives blocks of keys and values and computes attention for its part of the sequence.
+
+*Expert parallelism* puts different experts from a mixture-of-experts model on different devices. Each token travels to the devices that host its selected experts, and the outputs travel back. Many devices exchange data at once, so bandwidth across the middle of the network matters as much as the speed of one link.
 
 ### 10.4 Mapping parallelism onto the hardware hierarchy
 
-The governing principle is to place the most communication-intensive form of parallelism on the fastest links. A typical large training job uses tensor and expert parallelism inside an NVLink or ICI domain, pipeline parallelism across a few domains, and sharded data parallelism across everything, sometimes called 3D or 4D parallelism. Collective libraries (NCCL on GPUs, the XLA runtime on TPUs) and topology-aware schedulers make this placement explicit. The same principle applies to inference: a large model is split with tensor or expert parallelism inside one scale-up domain to minimize latency, and throughput is scaled horizontally by adding independent replicas, which need no communication at all between them.
+Place the most frequent exchanges on the fastest links. A training job might use tensor and expert parallelism inside one NVLink or ICI domain, pipeline parallelism between a few domains, and sharded data parallelism across all of them. Libraries such as NVIDIA's NCCL implement collective operations. Schedulers determine which devices participate.
+
+In serving, split one model across nearby devices when memory or latency requires it. To handle more independent requests, add replicas. Unlike training replicas, serving replicas do not exchange gradients.
 
 ### 10.5 The limits of scaling out
 
-*Amdahl's law* bounds the speed-up from `n` devices when a fraction `s` of the work does not parallelize: `speed-up = 1 / (s + (1 − s)/n)`. With just 1% serial or non-overlapped work, 72 devices deliver about 42×, and 1,024 devices about 91×. With 5%, the same 1,024 devices deliver under 20×. In distributed training the "serial" fraction is mostly communication that cannot be hidden, synchronization, and stragglers. Large clusters stay efficient by keeping the per-device problem large enough (weak scaling, in Gustafson's sense) that communication remains a small fraction of each step.
+*Amdahl's law* bounds the speed-up from `n` devices when a fraction `s` of a fixed workload cannot run in parallel: `speed-up = 1 / (s + (1 − s)/n)`. With 1% serial work, the limit is about 42× on 72 devices and 91× on 1,024. With 5%, even 1,024 devices deliver less than 20×. In training, a device can sit idle while waiting for synchronization, a slow worker, or a transfer that cannot overlap with computation. *Weak scaling* takes a different approach: increase the total workload so that each device still has enough work to do.
 
-Scale also brings operational limits: the probability that some component fails during a step grows with cluster size, network congestion and tail latency grow with fan-out, and synchronized load swings stress power delivery. Very large jobs therefore depend on fast checkpointing, spare capacity, reconfigurable topologies such as Google's OCS, and congestion-controlled RDMA fabrics.
+As a cluster grows, more components can fail during the same job. A single slow transfer can stall all workers at the next synchronization point. Fast checkpoints, spare devices, and congestion control limit the time lost. Google's optical circuit switches can also route around failed equipment.
 
 ### 10.6 Vertical versus horizontal at a glance
 
@@ -174,11 +177,11 @@ Scale also brings operational limits: the probability that some component fails 
 | Best for | Low-latency inference, MoE, large-model shards | Large training runs, high-throughput serving |
 | Cost profile | Premium per device; high density | Near-linear capacity growth; network adds cost |
 
-Neither approach wins on its own. The industry trajectory is to grow the scale-up domain as far as physics and cost allow (now a 72-GPU rack or a 9,216-chip torus) and then scale out across those domains for the largest jobs. Vera Rubin's POD concept extends this to a 40-rack system that includes 1,152 Rubin GPUs (the equivalent of 16 NVL72 racks), designed as one system.
+Large installations use both approaches. A 72-GPU NVL72 rack is one scale-up domain. Multiple racks can serve independent requests or cooperate on a larger job. For example, NVIDIA's 40-rack Vera Rubin POD design includes 1,152 Rubin GPUs, equivalent to 16 NVL72 GPU racks.
 
 ## 16. Cost and energy per token
 
-Cost and energy are the same engineering problem seen from two sides: both come from FLOPs, bytes moved, and idle hardware. Published estimates vary widely because their boundaries and assumptions differ, so compare them only with those in view.
+Energy per query and energy per token answer different questions. A longer answer can cost more energy even if the accelerator uses less energy per token. The studies below report **energy per request**. To compare them, check the response length and whether the estimate includes hosts, idle machines, and cooling.
 
 | **Source** | **Estimate** | **What it covers** |
 |----|----|----|
@@ -186,9 +189,11 @@ Cost and energy are the same engineering problem seen from two sides: both come 
 | Google (2025) [68] | 0.24 Wh median Gemini Apps text prompt | Measured from production serving, including accelerator, host, idle capacity, and data-center overhead; reported 33× lower than a year earlier |
 | Oviedo et al. (2025) [70] | ≈ 0.31 Wh median per query for frontier-scale models; ≈ 3.91 Wh in a test-time-scaling scenario with queries 15× longer | Modeled scenarios, not measurements of every reasoning model |
 
-The drivers follow from the earlier sections. Prefill is compute-bound and decode is bandwidth-bound, so energy per generated token depends heavily on batch size and utilization: an idle or lightly batched accelerator spends close to full power for little output. Long inputs, long outputs, and reasoning tokens (section [13](basics.md#13-reasoning-models-and-test-time-compute)) all multiply the work per request, and agents multiply it again across steps (section [14](quality-and-agents.md#14-agents-tools-and-context-engineering)). Total cost of ownership therefore includes accelerator capacity and utilization, memory, networking, host power, cooling, idle redundancy, and amortized facility cost, not just a token price.
+Longer prompts add prefill work. Longer answers add decode steps, including [reasoning tokens](basics.md#13-reasoning-models-and-test-time-compute) the user never sees. An [agent](quality-and-agents.md#14-agents-tools-and-context-engineering) can repeat both phases several times per task. Batching spreads the cost of reading weights across requests, so two systems serving the same model can use different amounts of energy per token.
 
-The main levers are the ones already covered: batching and caching (section [6.3](basics.md#63-batching-and-arithmetic-intensity), [6.5](basics.md#65-making-inference-cheaper)), quantization (section [7](basics.md#7-numerical-precision)), smaller or distilled models (section [5.6](basics.md#56-synthetic-data-and-distillation)), speculative decoding and disaggregation (section [6.6](basics.md#66-faster-decoding-disaggregated-serving-and-structured-output)), and limiting reasoning effort. Validate quality and latency alongside energy for each change, and use platform telemetry (section [9.4](#94-power-cooling-and-reliability)) to measure the result on the deployed system.
+For a deployed service, divide energy consumed over a representative interval by the number of tokens served in that interval. State whether you count input tokens, output tokens, or both. For cost, also account for hardware, networking, cooling, spare capacity, and facilities.
+
+Compare configurations at the same answer quality and latency target. [Batching](basics.md#63-batching-and-arithmetic-intensity) and [caching](basics.md#65-making-inference-cheaper) can reduce repeated work. [Quantization](basics.md#7-numerical-precision) and [distillation](basics.md#56-synthetic-data-and-distillation) reduce the bytes needed for model weights. [Speculative decoding and disaggregated serving](basics.md#66-faster-decoding-disaggregated-serving-and-structured-output) change how the work runs. Use [platform telemetry](#94-power-cooling-and-reliability) to see whether a change saves energy on your workload.
 
 ## References
 

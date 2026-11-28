@@ -100,7 +100,7 @@ Core MCTP: the base protocol, which includes the MCTP control messages, and the 
 | [DSP0236](https://www.dmtf.org/dsp/DSP0236) | [Management Component Transport Protocol (MCTP) Base Specification](https://www.dmtf.org/sites/default/files/standards/documents/DSP0236_1.4.0.pdf) | 1.4.0 | 2026-07-31 |
 | [DSP0239](https://www.dmtf.org/dsp/DSP0239) | [Management Component Transport Protocol (MCTP) IDs and Codes](https://www.dmtf.org/sites/default/files/standards/documents/DSP0239_1.12.0.pdf) | 1.12.0 | 2026-02-24 |
 
-<details>
+<details markdown="1">
 <summary>Notable changes</summary>
 
 - **DSP0236 1.4.0** (2026-07-31):
@@ -131,7 +131,7 @@ Specifications for carrying MCTP over physical interfaces. DSP0282 is the MMBI i
 | [DSP0282](https://www.dmtf.org/dsp/DSP0282) | [Memory-Mapped Buffer Interface (MMBI) Specification](https://www.dmtf.org/sites/default/files/standards/documents/DSP0282_1.1.0.pdf) | 1.1.0 | 2025-12-17 |
 | [DSP0292](https://www.dmtf.org/dsp/DSP0292) | [Management Component Transport Protocol (MCTP) PCC Transport Binding Specification](https://www.dmtf.org/sites/default/files/standards/documents/DSP0292_1.0.0_0.pdf) | 1.0.0 | 2025-08-21 |
 
-<details>
+<details markdown="1">
 <summary>Notable changes</summary>
 
 - **DSP0283 1.1.1** (2026-09-18): errata to 1.1.0. Fixes the interface descriptor fields in Tables 1 and 4, the USB endpoint count, and `TRECLAIM` in Table 10.
@@ -162,7 +162,7 @@ The SPDM protocol, its secured-message format, transport bindings, and authoriza
 | [DSP0294](https://www.dmtf.org/dsp/DSP0294) | [DMTF Authorization Policy](https://www.dmtf.org/sites/default/files/standards/documents/DSP0294_1.0.0.pdf) | 1.0.0 | 2026-07-23 |
 | [DSP0293](https://www.dmtf.org/dsp/DSP0293) | [Standards Body and Vendor Header Registry](https://www.dmtf.org/sites/default/files/standards/documents/DSP0293_1.0.0.pdf) | 1.0.0 | 2025-08-14 |
 
-<details>
+<details markdown="1">
 <summary>Notable changes</summary>
 
 - **DSP0274 1.4.1** (2026-06-26): clarifications and errata to 1.4.0.
@@ -199,7 +199,7 @@ PLDM Base, its MCTP binding, the shared registries and data models, the PLDM typ
 
 DSP0220 is not a PLDM type: it defines raw-format FRU content using the DSP0257 definitions, and PLDM access to FRU data remains through DSP0257. PLDM type numbers are listed on [PLDM Framework](PLDM-Framework.md).
 
-<details>
+<details markdown="1">
 <summary>Notable changes</summary>
 
 - **DSP0248 1.4.0** (2026-09-10):
@@ -242,7 +242,7 @@ The Network Controller Sideband Interface and its bindings.
 | [DSP0261](https://www.dmtf.org/dsp/DSP0261) | [NC-SI over MCTP Binding Specification](https://www.dmtf.org/sites/default/files/standards/documents/DSP0261_1.3.1.pdf) | 1.3.1 | 2024-07-24 |
 | [DSP0296](https://www.dmtf.org/dsp/DSP0296) | [Network Controller Sideband Interface (NC-SI) over Ethernet over USB Binding Specification](https://www.dmtf.org/sites/default/files/standards/documents/DSP0296_1.0.0.pdf) | 1.0.0 | 2026-06-11 |
 
-<details>
+<details markdown="1">
 <summary>Notable changes</summary>
 
 - **DSP0222 1.2.1** (2026-07-21): the change log records only the standard release; compare with 1.2.0 (2023-08-25) before relying on specific differences.

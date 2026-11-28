@@ -395,7 +395,7 @@ These changes are in the refreshed `master` baseline, so they are not outstandin
 
 Subjects are summarized; vendor-specific OEM labels are generalized where appropriate. Change links identify the original proposals.
 
-<details>
+<details markdown="1">
 <summary>All 226 open openbmc/pldm changes, including WIP (2026-11-09 snapshot)</summary>
 
 | Change | Subject | Updated (UTC) | Review state | Gap addressed |
@@ -629,7 +629,7 @@ Subjects are summarized; vendor-specific OEM labels are generalized where approp
 
 </details>
 
-<details>
+<details markdown="1">
 <summary>All 85 open openbmc/libpldm changes, including WIP (2026-11-09 snapshot)</summary>
 
 | Change | Subject | Updated (UTC) | Review state | Gap addressed |

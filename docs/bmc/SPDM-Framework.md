@@ -395,7 +395,7 @@ The following work has left the active inventory and is part of the development 
 
 Snapshot **2026-11-22**: **20 open [pull requests](https://github.com/DMTF/libspdm/pulls)**, including two drafts. All are represented below. Since the 2026-11-09 snapshot, eight entries merged (#4253, #4259, #4261, #4262, #4280, #4290, #4298, #4300; see above), two closed without merge (#4214, #4283), and three new entries were added (#4320, #4343, #4345). #3808 is no longer a draft. Other merges in the interval are CI, Coverity, test, and documentation changes. Descriptions summarize proposed intent, not verified or released behavior.
 
-<details>
+<details markdown="1">
 <summary>All 20 open DMTF libspdm pull requests (2026-11-22 snapshot)</summary>
 
 | Theme | Pull requests | Relevance to a BMC requester |
@@ -536,7 +536,7 @@ The complete [open `openbmc/spdm` queue](https://gerrit.openbmc.org/q/project:op
 
 The IBM requester series received new patchsets on 2026-11-19 to 2026-11-21 and is now rebased on `main` in this order: 80274 → 80267 → 80311 → 80355 → 80358 → 82350 → 81123 → 83058 → 83094 → 84019 → 94240 → 95271 → 95272. 80274 now places TrustedComponent objects in a namespace that [phosphor-dbus-interfaces 97530](https://gerrit.openbmc.org/c/openbmc/phosphor-dbus-interfaces/+/97530) has yet to define (open). The flosor1 series (95247 → 95249 → 95251 → 96805 → 95252 → 95253 → 95254 → 95256 → 95257 → 95258) and the Jino26 WIP series (85916 → … → 96900) still sit on outdated parents and need a rebase onto the new `main`; several older standalone changes are also based on pre-2026-11 `main` commits. The TCP series predates the libspdm TCP-binding changes in #4253. These are proposals, not merged implementation behavior.
 
-<details>
+<details markdown="1">
 <summary>All 58 open SPDM changes, including WIP (2026-11-22 snapshot)</summary>
 
 | Change | Subject | Updated (UTC) | Review state | Gap addressed |

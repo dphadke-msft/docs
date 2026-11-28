@@ -353,7 +353,7 @@ The 2026-11 snapshot lists **42 open Gerrit changes**: 17 for phosphor-logging a
 - **phosphor-logging:** artifact cleanup and staging, log caps and eviction policy, additional event data, dynamic log levels, message formatting, filtering, string literals and PEL extensions.
 - **phosphor-debug-collector:** path validation and command-injection fixes, collection exit status and size checks, startup core handling, persistence, dump-id and inotify validation, lifetime fixes, PLDM validation, tests and cleanups.
 
-<details>
+<details markdown="1">
 <summary>All 17 open phosphor-logging changes (2026-11 snapshot)</summary>
 
 | Change | Subject |
@@ -373,7 +373,7 @@ The 2026-11 snapshot lists **42 open Gerrit changes**: 17 for phosphor-logging a
 
 </details>
 
-<details>
+<details markdown="1">
 <summary>All 25 open phosphor-debug-collector changes (2026-11 snapshot)</summary>
 
 | Change | Subject |

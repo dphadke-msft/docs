@@ -1,25 +1,57 @@
-site_name: AI for platform engineers
-site_url: https://dphadke-msft.github.io/docs/
-docs_dir: ai
+site_name: Documentation
+site_url: https://docs.phadke.xyz/
+docs_dir: docs
 theme:
   name: mkdocs
   color_mode: auto
   user_color_mode_toggle: true
 extra_css:
   - assets/css/typography.css
+extra_javascript:
+  - https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js
+  - assets/js/mermaid-init.js
 markdown_extensions:
   - md_in_html
+  - toc:
+      slugify: !!python/object/apply:pymdownx.slugs.slugify {kwds: {case: lower}}
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+plugins:
+  - search
+  - redirects:
+      redirect_maps:
+        basics.md: ai/basics.md
+        history.md: ai/history.md
+        hardware-and-scaling.md: ai/hardware-and-scaling.md
+        models.md: ai/models.md
+        quality-and-agents.md: ai/quality-and-agents.md
+        security.md: ai/security.md
+        observability.md: ai/observability.md
+        working-with-agents.md: ai/working-with-agents.md
+        glossary.md: ai/glossary.md
 nav:
-  - Start here: README.md
-  - AI fundamentals: basics.md
-  - History of AI: history.md
-  - Hardware and scaling: hardware-and-scaling.md
-  - Models: models.md
-  - Quality and agents: quality-and-agents.md
-  - Securing AI systems: security.md
-  - Observing AI systems: observability.md
-  - Working with agents: working-with-agents.md
-  - Glossary: glossary.md
+  - Home: index.md
+  - AI guide:
+      - Start here: ai/README.md
+      - AI fundamentals: ai/basics.md
+      - History of AI: ai/history.md
+      - Hardware and scaling: ai/hardware-and-scaling.md
+      - Models: ai/models.md
+      - Quality and agents: ai/quality-and-agents.md
+      - Securing AI systems: ai/security.md
+      - Observing AI systems: ai/observability.md
+      - Working with agents: ai/working-with-agents.md
+      - Glossary: ai/glossary.md
+  - BMC:
+      - Start here: bmc/README.md
+      - DMTF specifications: bmc/DMTF-Specifications.md
+      - MCTP: bmc/MCTP-Framework.md
+      - SPDM: bmc/SPDM-Framework.md
+      - PLDM: bmc/PLDM-Framework.md
+      - Logging and dump: bmc/Logging-and-Dump-Framework.md
 validation:
   links:
     anchors: warn

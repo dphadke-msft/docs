@@ -611,7 +611,7 @@ The v45 commit message records these constraints:
 
 The series was first posted as [v1](https://lore.kernel.org/all/20240513173546.679061-1-admiyo@os.amperecomputing.com/) on 2024-05-13. As of the 2026-11-13 snapshot, the latest posting, [v45](https://lore.kernel.org/all/20260721175258.87600-1-admiyo@os.amperecomputing.com/) (2026-07-21), has 7 patches; the driver is [5/7](https://lore.kernel.org/all/20260721175258.87600-6-admiyo@os.amperecomputing.com/). The series covers PCC mailbox lifecycle, error reporting and channel validation as prerequisites for the MCTP driver.
 
-<details>
+<details markdown="1">
 <summary>All 7 patches in the PCC v45 series and related kernel changes (2026-11-13 snapshot)</summary>
 
 | Patch | Change |
@@ -760,7 +760,7 @@ It is still in use. `pldm` and `libpldm` keep an `mctp-demux` transport, and the
 | Bridged endpoints | [#116](https://github.com/CodeConstruct/mctp/pull/116), [#128](https://github.com/CodeConstruct/mctp/pull/128), [#175](https://github.com/CodeConstruct/mctp/pull/175) | Removal, routing-table polling and recovery of endpoints behind bridges. |
 | Point-to-point discovery | [#177](https://github.com/CodeConstruct/mctp/pull/177) | Bus-owner polling with Get Endpoint ID on links without presence detection, such as serial, USB or KCS. |
 
-<details>
+<details markdown="1">
 <summary>All 7 open CodeConstruct/mctp pull requests (2026-11-09 snapshot)</summary>
 
 | PR | Title | Author | Created | Updated | Draft |

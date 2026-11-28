@@ -19,6 +19,7 @@ nav:
   - Securing AI systems: security.md
   - Observing AI systems: observability.md
   - Working with agents: working-with-agents.md
+  - Glossary: glossary.md
 validation:
   links:
     anchors: warn

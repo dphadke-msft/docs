@@ -4,7 +4,7 @@
 
 Follow a prompt from text to tokens to an answer, and see what the accelerator must compute, move, and store along the way.
 
-Related pages: [History of AI](history.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Quality and agents](quality-and-agents.md), [Securing AI systems](security.md), [Observing AI systems](observability.md), [Working with agents](working-with-agents.md).
+Related pages: [History of AI](history.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Quality and agents](quality-and-agents.md), [Securing AI systems](security.md), [Observing AI systems](observability.md), [Working with agents](working-with-agents.md), [Glossary](glossary.md).
 
 <details markdown="1">
 <summary>Contents</summary>
@@ -39,7 +39,6 @@ Related pages: [History of AI](history.md), [Hardware and scaling](hardware-and-
 - [17. Implications for platform and firmware engineering](#17-implications-for-platform-and-firmware-engineering)
 - [18. Conclusion](#18-conclusion)
 - [Appendix A. Worked examples](#appendix-a-worked-examples)
-- [Appendix B. Glossary](#appendix-b-glossary)
 - [References](#references)
 - [References](#references)
 
@@ -379,49 +378,6 @@ To diagnose a slow request, first ask **where the time goes**. A long wait befor
 | Abstention threshold | Wrong answer costs `λ = 1` / `λ = 3` points | Answer only above 50% / 75% confidence |
 | Compounded task reliability | 50 steps at 99% / 99.9% per step | ≈ 60.5% / ≈ 95.1% |
 | Deterministic serving cost | Qwen3-8B, batch-invariant kernels vs default vLLM (42 s vs 26 s) | ≈ 1.6× slower |
-
-## Appendix B. Glossary
-
-| **Term** | **Meaning** |
-|----|----|
-| Token | One vocabulary entry the model reads or generates; it may represent a whole word, part of a word, or a byte |
-| Embedding | A learned vector representing a token or other object |
-| Parameter | A trainable weight; model size is usually quoted in parameters |
-| Attention | Mechanism that mixes information across tokens using query-key similarity |
-| KV cache | Stored keys and values of past tokens, reused during decode |
-| Prefill / decode | Prompt-processing phase / token-by-token generation phase |
-| MFU | Model FLOPs utilization: useful FLOPs as a fraction of peak |
-| HBM | High-bandwidth memory: stacked DRAM beside the accelerator die |
-| Node | One server, typically with 4 to 8 accelerators |
-| Scale-up domain | Devices joined by a high-bandwidth, low-latency fabric (NVLink, ICI); one server or a whole rack |
-| Pod | Many scale-up domains joined by a data-center network and operated as one system |
-| Scale-out | Growth across domains over a data-center network (InfiniBand, Ethernet) |
-| MoE | Mixture of experts: sparse models that activate a subset of parameters per token |
-| TTFT / TPOT | Time to first token / time per output token (how to measure: section [19.2](observability.md#192-latency-and-throughput-definitions)) |
-| Observability | The ability to explain a system's behavior from the signals it emits: metrics, traces, and logs |
-| Trace / span | A record of one request as a tree of timed steps / one step in that tree |
-| SLO | Service level objective: the target for a measured value, such as the 95th percentile of TTFT, over a period |
-| RAS | Reliability, availability, and serviceability |
-| SDC | Silent data corruption: wrong results produced without any error being reported |
-| SPDM | Security Protocol and Data Model: DMTF standard for device authentication and measurement (section [15.7](security.md#157-accelerators-and-platform-isolation-attestation-and-firmware)) |
-| Open-weight model | A model whose trained parameters are published for download under a license, without necessarily publishing training data or code |
-| Hallucination | A fluent, confident output that is false or unsupported by the input |
-| Prompt injection | An attempt to redirect an application through instructions in a prompt or in untrusted content the model reads (section [15.3](security.md#153-applications-and-agents-prompt-injection-and-excessive-agency)) |
-| Jailbreak | An attempt to make a model disregard its safety training |
-| Excessive agency | An application that gives a model more functionality, permissions, or autonomy than the task needs |
-| Sandbox | An environment that limits what code can read, write, or reach, enforced from outside the process |
-| Confidential computing | Hardware protection of code and data while in use, even from the host |
-| Attestation | Evidence, checked by a verifier, of what hardware and software a node is running |
-| Model collapse | Loss of distributional diversity when models are trained on model-generated data |
-| Speculative decoding | A draft model proposes tokens that the large model verifies in one pass |
-| State-space model (SSM) | A sequence model with a fixed-size recurrent state instead of a growing KV cache |
-| Distillation | Training a smaller student model from a larger teacher's outputs |
-| Test-time compute | Inference-time work, such as long reasoning chains, spent to improve an answer |
-| Agent | A model run in a loop that calls tools and feeds the results back into its context |
-| MCP | Model Context Protocol: JSON-RPC standard for connecting models' hosts to tools, resources and prompts |
-| RAG | Retrieval-augmented generation: fetching external passages into the prompt |
-| Structured decoding | Constraining output tokens to match a schema or grammar |
-| Batch invariance | Property of a kernel whose result for one request does not depend on the rest of the batch |
 
 ## References
 

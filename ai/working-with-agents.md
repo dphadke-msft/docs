@@ -26,28 +26,28 @@ This appendix is a how-to guide. It assumes you know what prompts, instructions,
 
 ### D.1 Define what good looks like
 
-Write the test before the text. Prompt guidance from Anthropic assumes you already have success criteria, a way to test against them, and a first draft [80].
+Write the test before the text. Prompt guidance from Anthropic assumes you already have success criteria, a way to test against them, and a first draft [[80]](#ref-80).
 
 1. List three to five tasks that represent the work. Include at least one that has failed before.
 2. For each task, write what a correct result contains. Use checks that you can repeat, such as "the commit message names the changed module" or "the test command exits with status 0".
-3. Run the tasks without your new text. That result is the baseline. Anthropic recommends this order for skills: find the gaps first, then write just enough to close them [74].
+3. Run the tasks without your new text. That result is the baseline. Anthropic recommends this order for skills: find the gaps first, then write just enough to close them [[74]](#ref-74).
 
-The same request can give different results on different runs, because generation is probabilistic [79]. Run each task more than once before you decide that a change helped.
+The same request can give different results on different runs, because generation is probabilistic [[79]](#ref-79). Run each task more than once before you decide that a change helped.
 
 ### D.2 Write a prompt
 
 A prompt is the request for one task. Apply these steps in order.
 
-1. **State the task, the inputs, and the form of the output.** Anthropic suggests a test: give the prompt to a colleague who lacks the context. If that colleague would be confused, the model will be too [78].
-2. **Give the reason behind a constraint.** "Never use ellipses" is a rule. "A text-to-speech engine will read this aloud and cannot pronounce ellipses" is a rule with a reason, and the model can apply the reason to cases you did not list [78].
-3. **Number the steps when order or completeness matters.** Use a plain list for anything else [78].
-4. **Show examples.** Anthropic recommends three to five that are relevant to the real task and varied enough that the model does not copy an unintended pattern. Mark them so the model can tell them from instructions [78].
-5. **Separate instructions from data.** Put documents, tool results, and user input in clearly labeled blocks [78]. Labels help the model read the prompt. They do not make untrusted text safe (section [15.3](security.md#153-applications-and-agents-prompt-injection-and-excessive-agency)).
-6. **Retest when the model changes.** A technique measured on one model may not hold on another [78], and equivalent formats can change results (section [12.3](quality-and-agents.md#123-input-time-determinants-prompt-and-context)).
+1. **State the task, the inputs, and the form of the output.** Anthropic suggests a test: give the prompt to a colleague who lacks the context. If that colleague would be confused, the model will be too [[78]](#ref-78).
+2. **Give the reason behind a constraint.** "Never use ellipses" is a rule. "A text-to-speech engine will read this aloud and cannot pronounce ellipses" is a rule with a reason, and the model can apply the reason to cases you did not list [[78]](#ref-78).
+3. **Number the steps when order or completeness matters.** Use a plain list for anything else [[78]](#ref-78).
+4. **Show examples.** Anthropic recommends three to five that are relevant to the real task and varied enough that the model does not copy an unintended pattern. Mark them so the model can tell them from instructions [[78]](#ref-78).
+5. **Separate instructions from data.** Put documents, tool results, and user input in clearly labeled blocks [[78]](#ref-78). Labels help the model read the prompt. They do not make untrusted text safe (section [15.3](security.md#153-applications-and-agents-prompt-injection-and-excessive-agency)).
+6. **Retest when the model changes.** A technique measured on one model may not hold on another [[78]](#ref-78), and equivalent formats can change results (section [12.3](quality-and-agents.md#123-input-time-determinants-prompt-and-context)).
 
 ### D.3 Write repository instructions
 
-Repository instructions tell an agent what it cannot infer from the code. GitHub suggests covering the project overview, the tech stack, coding guidelines, and the project structure [79]. A file for a firmware repository might begin like this:
+Repository instructions tell an agent what it cannot infer from the code. GitHub suggests covering the project overview, the tech stack, coding guidelines, and the project structure [[79]](#ref-79). A file for a firmware repository might begin like this:
 
 ```markdown
 # Build and test
@@ -64,18 +64,18 @@ Repository instructions tell an agent what it cannot infer from the code. GitHub
 
 Use these rules:
 
-- **Write exact commands.** The `AGENTS.md` examples list setup, test, and code-style commands directly [77]. GitHub's sample prompt for generating a file asks for commands that were validated by running them [76].
-- **Keep the file short and general.** GitHub's sample prompt limits the file to two pages and asks that it not be specific to one task [76]. The host loads the file on every request, so each line costs tokens every time (section [14.4](quality-and-agents.md#144-instructions-prompts-and-skills)). Delete a line if the agent gets the behavior right without it.
-- **Scope rules to the files they govern.** GitHub supports path-specific instruction files in addition to a repository-wide file. For `AGENTS.md`, the nearest file in the directory tree takes precedence [76].
-- **Prefer scripts to prose.** GitHub's example guidelines include "use scripts to perform actions when available" [79]. For a rule that a linter already enforces, name the lint command instead of restating the rule.
-- **Ship an imperfect file and revise it.** GitHub's advice is that an imperfect file delivers more than none, and that the file should change over time like documentation [79].
+- **Write exact commands.** The `AGENTS.md` examples list setup, test, and code-style commands directly [[77]](#ref-77). GitHub's sample prompt for generating a file asks for commands that were validated by running them [[76]](#ref-76).
+- **Keep the file short and general.** GitHub's sample prompt limits the file to two pages and asks that it not be specific to one task [[76]](#ref-76). The host loads the file on every request, so each line costs tokens every time (section [14.4](quality-and-agents.md#144-instructions-prompts-and-skills)). Delete a line if the agent gets the behavior right without it.
+- **Scope rules to the files they govern.** GitHub supports path-specific instruction files in addition to a repository-wide file. For `AGENTS.md`, the nearest file in the directory tree takes precedence [[76]](#ref-76).
+- **Prefer scripts to prose.** GitHub's example guidelines include "use scripts to perform actions when available" [[79]](#ref-79). For a rule that a linter already enforces, name the lint command instead of restating the rule.
+- **Ship an imperfect file and revise it.** GitHub's advice is that an imperfect file delivers more than none, and that the file should change over time like documentation [[79]](#ref-79).
 - **Keep secrets out.** The file is read by the model and stored with the repository (section [15.2](security.md#152-model-alignment-jailbreaks-and-poisoning)).
 
 ### D.4 Write a skill
 
-A skill is a folder with a `SKILL.md` file [75]. Two parts matter most: the description, which decides whether the skill is used, and the body, which decides whether it works.
+A skill is a folder with a `SKILL.md` file [[75]](#ref-75). Two parts matter most: the description, which decides whether the skill is used, and the body, which decides whether it works.
 
-**Description.** The description must say what the skill does and when to use it. The model uses it to pick one skill from many [74]. Write it in the third person, because it is injected into the system prompt [74]. The specification limits it to 1,024 characters [75].
+**Description.** The description must say what the skill does and when to use it. The model uses it to pick one skill from many [[74]](#ref-74). Write it in the third person, because it is injected into the system prompt [[74]](#ref-74). The specification limits it to 1,024 characters [[75]](#ref-75).
 
 ```yaml
 # Weak
@@ -87,16 +87,16 @@ description: Extracts text and tables from PDF files, fills forms, and merges do
 
 **Body.** Follow these rules:
 
-1. **Add only what the model does not already know.** Ask of each paragraph whether it justifies its token cost [74].
-2. **Keep `SKILL.md` under 500 lines.** The specification recommends fewer than 5,000 tokens for the body [75]. Move detail into reference files that the model opens when needed.
-3. **Keep references one level deep.** When files link to other files, the model may read only part of the last one. Add a table of contents to reference files longer than 100 lines [74].
-4. **Match the freedom to the risk.** Give exact commands for fragile operations. Give goals and heuristics where several approaches work [74].
-5. **Put deterministic work in scripts.** Anthropic's example skill layout marks scripts as run, not loaded, so the script code does not enter the context [74]. Give scripts clear error messages [75].
-6. **Use a checklist and a validation loop for multistep work.** The pattern is: run the validator, fix the errors, and repeat until it passes [74].
-7. **Use one term for each thing, and leave out dates.** Text such as "before August 2025, use the old API" becomes wrong. Move legacy details to a clearly labeled section [74].
-8. **Validate the format.** The specification's reference library checks the frontmatter with `skills-ref validate ./my-skill` [75].
+1. **Add only what the model does not already know.** Ask of each paragraph whether it justifies its token cost [[74]](#ref-74).
+2. **Keep `SKILL.md` under 500 lines.** The specification recommends fewer than 5,000 tokens for the body [[75]](#ref-75). Move detail into reference files that the model opens when needed.
+3. **Keep references one level deep.** When files link to other files, the model may read only part of the last one. Add a table of contents to reference files longer than 100 lines [[74]](#ref-74).
+4. **Match the freedom to the risk.** Give exact commands for fragile operations. Give goals and heuristics where several approaches work [[74]](#ref-74).
+5. **Put deterministic work in scripts.** Anthropic's example skill layout marks scripts as run, not loaded, so the script code does not enter the context [[74]](#ref-74). Give scripts clear error messages [[75]](#ref-75).
+6. **Use a checklist and a validation loop for multistep work.** The pattern is: run the validator, fix the errors, and repeat until it passes [[74]](#ref-74).
+7. **Use one term for each thing, and leave out dates.** Text such as "before August 2025, use the old API" becomes wrong. Move legacy details to a clearly labeled section [[74]](#ref-74).
+8. **Validate the format.** The specification's reference library checks the frontmatter with `skills-ref validate ./my-skill` [[75]](#ref-75).
 
-Test the skill on every model you plan to use. A skill that works on a larger model may need more detail for a smaller one, and may over-explain for the larger one [74].
+Test the skill on every model you plan to use. A skill that works on a larger model may need more detail for a smaller one, and may over-explain for the larger one [[74]](#ref-74).
 
 ### D.5 Test and revise
 
@@ -113,25 +113,25 @@ Treat each edit as a change that needs a regression test.
 
 | **Symptom** | **Likely cause** | **Fix** |
 |----|----|----|
-| The agent ignores a rule | The rule is buried in a long file, or two rules conflict | Shorten the file, state the rule as an exact command, and scope it to the files it governs [76] |
-| A skill never activates | The description lacks the trigger terms a user would write | Rewrite the description to say what the skill does and when to use it [74] |
-| A skill activates on the wrong task | The description is too broad | Narrow it with specific contexts and terms [74] |
-| The agent reads only part of a reference | References are nested, or the file is long | Link every reference from `SKILL.md` and add a table of contents [74] |
-| Output format varies between runs | The prompt describes the format but shows none | Add a template or three to five examples [74] [78] |
-| A prompt works on one model and fails on another | The wording was tuned to one model | Retest on each model you use [74] [78] |
+| The agent ignores a rule | The rule is buried in a long file, or two rules conflict | Shorten the file, state the rule as an exact command, and scope it to the files it governs [[76]](#ref-76) |
+| A skill never activates | The description lacks the trigger terms a user would write | Rewrite the description to say what the skill does and when to use it [[74]](#ref-74) |
+| A skill activates on the wrong task | The description is too broad | Narrow it with specific contexts and terms [[74]](#ref-74) |
+| The agent reads only part of a reference | References are nested, or the file is long | Link every reference from `SKILL.md` and add a table of contents [[74]](#ref-74) |
+| Output format varies between runs | The prompt describes the format but shows none | Add a template or three to five examples [[74]](#ref-74) [[78]](#ref-78) |
+| A prompt works on one model and fails on another | The wording was tuned to one model | Retest on each model you use [[74]](#ref-74) [[78]](#ref-78) |
 
 ## References
 
-[74] Anthropic, "Skill authoring best practices." <https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices>
+<a id="ref-74"></a>[74] Anthropic, "Skill authoring best practices." <https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices>
 
-[75] Agent Skills, "Specification." <https://agentskills.io/specification>
+<a id="ref-75"></a>[75] Agent Skills, "Specification." <https://agentskills.io/specification>
 
-[76] GitHub Docs, "Adding repository custom instructions for GitHub Copilot." <https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/add-custom-instructions/add-repository-instructions>
+<a id="ref-76"></a>[76] GitHub Docs, "Adding repository custom instructions for GitHub Copilot." <https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/add-custom-instructions/add-repository-instructions>
 
-[77] "AGENTS.md: a simple, open format for guiding coding agents." <https://agents.md>
+<a id="ref-77"></a>[77] "AGENTS.md: a simple, open format for guiding coding agents." <https://agents.md>
 
-[78] Anthropic, "Prompting best practices." <https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices>
+<a id="ref-78"></a>[78] Anthropic, "Prompting best practices." <https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices>
 
-[79] Harrison, "5 tips for writing better custom instructions for Copilot," GitHub Blog, September 2025 (updated June 2026). <https://github.blog/ai-and-ml/github-copilot/5-tips-for-writing-better-custom-instructions-for-copilot/>
+<a id="ref-79"></a>[79] Harrison, "5 tips for writing better custom instructions for Copilot," GitHub Blog, September 2025 (updated June 2026). <https://github.blog/ai-and-ml/github-copilot/5-tips-for-writing-better-custom-instructions-for-copilot/>
 
-[80] Anthropic, "Prompt engineering overview." <https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/overview>
+<a id="ref-80"></a>[80] Anthropic, "Prompt engineering overview." <https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/overview>

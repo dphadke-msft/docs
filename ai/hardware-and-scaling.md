@@ -45,13 +45,13 @@ Matrix multiplication accounts for much of the work in a transformer. Multiplyin
 
 An NVIDIA data-center GPU divides work among streaming multiprocessors (SMs). An SM runs threads in groups of 32 called *warps*. Each SM has registers and shared memory for local data. Its Tensor Cores multiply and accumulate small matrices in one instruction. The SMs share an L2 cache and connect to stacked high-bandwidth memory (HBM).
 
-Hopper (H100) introduced the Transformer Engine with FP8 support. Blackwell combined two large dies in one package and added FP4. Rubin's two-die package has 224 SMs and 896 Tensor Cores. NVIDIA quotes up to 50 PFLOP/s for NVFP4 inference [11]. For rack sizing, use the shipping specification [12]: 19.2 TB/s of HBM bandwidth and 3.0 TB/s of NVLink bandwidth per GPU, down from the preliminary 22 and 3.6 TB/s.
+Hopper (H100) introduced the Transformer Engine with FP8 support. Blackwell combined two large dies in one package and added FP4. Rubin's two-die package has 224 SMs and 896 Tensor Cores. NVIDIA quotes up to 50 PFLOP/s for NVFP4 inference [[11]](#ref-11). For rack sizing, use the shipping specification [[12]](#ref-12): 19.2 TB/s of HBM bandwidth and 3.0 TB/s of NVLink bandwidth per GPU, down from the preliminary 22 and 3.6 TB/s.
 
 ### 8.3 TPU architecture
 
 Google designed the TPU around a matrix multiply unit (MXU). The MXU is a *systolic array*: each cell multiplies and adds, then passes data to its neighbor. A value fetched once from memory can serve a whole row or column. The first TPU, deployed for inference in 2015, used a 256 × 256 array of 8-bit cells. It delivered about 92 trillion operations per second at 75 W. TPU v2 added training and bfloat16 in 2017.
 
-Ironwood, Google's seventh-generation TPU, has two compute dies per chip. They contain two TensorCores and four SparseCores in total. The [comparison table](#85-accelerator-comparison) gives per-chip throughput and bandwidth [14] [15] [16].
+Ironwood, Google's seventh-generation TPU, has two compute dies per chip. They contain two TensorCores and four SparseCores in total. The [comparison table](#85-accelerator-comparison) gives per-chip throughput and bandwidth [[14]](#ref-14) [[15]](#ref-15) [[16]](#ref-16).
 
 Each rack connects 64 chips in a three-dimensional torus. Optical circuit switches join up to 144 racks into a 9,216-chip superpod and can route around a failed rack to a spare. At dense FP8 peak, those chips supply about 42.5 EFLOP/s in aggregate. Memory capacity is `9,216 × 192 GiB ≈ 1.69 PiB` (about 1.9 PB). Ironwood supports secure boot and device authentication through an integrated root of trust. Developers can target TPUs from JAX or PyTorch through XLA and write custom kernels with Pallas.
 
@@ -61,7 +61,7 @@ AMD's Instinct GPUs and Intel's Gaudi accelerators compete for many of the same 
 
 ### 8.5 Accelerator comparison
 
-For the figures below, see the Rubin architecture and production specifications [11] [12], the GB200 specifications [13], the Ironwood specifications and architecture [14] [15] [16], and the Rubin rack power and cooling data [17].
+For the figures below, see the Rubin architecture and production specifications [[11]](#ref-11) [[12]](#ref-12), the GB200 specifications [[13]](#ref-13), the Ironwood specifications and architecture [[14]](#ref-14) [[15]](#ref-15) [[16]](#ref-16), and the Rubin rack power and cooling data [[17]](#ref-17).
 
 | **Accelerator** | **Dense BF16 (TFLOP/s)** | **Dense FP8 (TFLOP/s)** | **HBM capacity** | **HBM bandwidth** | **Scale-up bandwidth per chip** | **Scale-up domain** |
 |----|----|----|----|----|----|----|
@@ -70,13 +70,13 @@ For the figures below, see the Rubin architecture and production specifications 
 | NVIDIA Rubin (shipping spec) | ~4,000 (estimate) | 17,500 (vendor training figure) | 288 GB HBM4 | 19.2 TB/s | 3.0 TB/s (NVLink 6) | 72 GPUs |
 | Google TPU v5p | 459 | — | 95 GiB | 2.77 TB/s | 1,200 GB/s (ICI) | 8,960 chips |
 | Google TPU7x Ironwood | 2,307 | 4,614 | 192 GiB HBM3E | 7.38 TB/s | 1,200 GB/s (ICI) | 9,216 chips |
-| Microsoft Maia 100 [71] | — | — | 64 GB HBM2E | 1.8 TB/s | — | — |
-| Microsoft Maia 200 [72] | — | — | 216 GB HBM3e | 7 TB/s | 2.8 TB/s (bidirectional) | — |
-| Microsoft Maia 300 (announced) [73] | — | — | ~288 GB HBM4 (rack total ÷ 96) | 18 TB/s | — | 96 accelerators |
+| Microsoft Maia 100 [[71]](#ref-71) | — | — | 64 GB HBM2E | 1.8 TB/s | — | — |
+| Microsoft Maia 200 [[72]](#ref-72) | — | — | 216 GB HBM3e | 7 TB/s | 2.8 TB/s (bidirectional) | — |
+| Microsoft Maia 300 (announced) [[73]](#ref-73) | — | — | ~288 GB HBM4 (rack total ÷ 96) | 18 TB/s | — | 96 accelerators |
 
 A dash means the sources do not give a comparable figure. It does not mean zero.
 
-The GB200 values divide NVIDIA's rack totals by 72 GPUs: 13.4 TB of HBM3e, 576 TB/s of memory bandwidth, and 360 dense FP8 PFLOP/s [13]. The BF16 estimate assumes half the FP8 rate. Rubin's BF16 figure is also an estimate, at roughly a quarter of its FP8 rate. The table uses Rubin's revised shipping specifications and Google Cloud's published TPU specifications. Compare link rates in the context of their topology: NVLink uses switches, while ICI uses a three-dimensional torus.
+The GB200 values divide NVIDIA's rack totals by 72 GPUs: 13.4 TB of HBM3e, 576 TB/s of memory bandwidth, and 360 dense FP8 PFLOP/s [[13]](#ref-13). The BF16 estimate assumes half the FP8 rate. Rubin's BF16 figure is also an estimate, at roughly a quarter of its FP8 rate. The table uses Rubin's revised shipping specifications and Google Cloud's published TPU specifications. Compare link rates in the context of their topology: NVLink uses switches, while ICI uses a three-dimensional torus.
 
 ### 8.6 The memory wall
 
@@ -108,7 +108,7 @@ Kernel fusion keeps intermediate values in registers or SRAM instead of writing 
 
 ### 9.4 Power, cooling and reliability
 
-A Vera Rubin NVL72 rack draws 156 to 227 kW depending on its power mode and uses liquid cooling with 45°C inlet water [17]. The power supply must handle changes in demand as well as a steady draw. In synchronous training, thousands of chips can switch from arithmetic to communication together. Google describes megawatt-scale load changes and power controls to manage them on Ironwood [15].
+A Vera Rubin NVL72 rack draws 156 to 227 kW depending on its power mode and uses liquid cooling with 45°C inlet water [[17]](#ref-17). The power supply must handle changes in demand as well as a steady draw. In synchronous training, thousands of chips can switch from arithmetic to communication together. Google describes megawatt-scale load changes and power controls to manage them on Ironwood [[15]](#ref-15).
 
 Failures also reduce throughput. Online health checks and detection of silent data corruption help identify bad devices. Checkpoints and fast restarts limit the work a job must repeat. Section [19.3](observability.md#193-signals-by-layer) lists the power, temperature, and error signals to collect.
 
@@ -145,9 +145,9 @@ In *data parallelism*, each replica processes a different batch of examples. An 
 
 Consider the 140 GB of BF16 gradients for a 70B model. At 450 GB/s per direction, the ideal transfer time across 8 GPUs is about 0.54 seconds. Across 1,024 GPUs at 50 GB/s per device, it is about 5.6 seconds. These estimates isolate communication: a full training replica does not fit on one of those GPUs. In practice, systems shard model state and send gradients in batches as the backward pass produces them.
 
-*Sharded data parallelism* distributes model state instead of storing a full copy on every device. ZeRO [7] shards optimizer state first, then gradients, then weights. With fully sharded weights, each device gathers a layer's weights before it computes that layer. PyTorch FSDP uses this approach to train models larger than a single device's memory.
+*Sharded data parallelism* distributes model state instead of storing a full copy on every device. ZeRO [[7]](#ref-7) shards optimizer state first, then gradients, then weights. With fully sharded weights, each device gathers a layer's weights before it computes that layer. PyTorch FSDP uses this approach to train models larger than a single device's memory.
 
-*Tensor parallelism* splits a layer's matrix multiplication across devices. Megatron-LM [6] used this approach at scale. The devices must exchange partial results in every layer during both the forward and backward passes. Keeping those exchanges within one NVLink or ICI domain reduces the time spent waiting.
+*Tensor parallelism* splits a layer's matrix multiplication across devices. Megatron-LM [[6]](#ref-6) used this approach at scale. The devices must exchange partial results in every layer during both the forward and backward passes. Keeping those exchanges within one NVLink or ICI domain reduces the time spent waiting.
 
 *Pipeline parallelism* assigns consecutive layers to stages on different devices. Micro-batches move from stage to stage. Only activations and their gradients cross stage boundaries, so pipeline parallelism suits slower links. Some stages sit idle while the pipeline fills and drains. With `k` balanced stages and `m` micro-batches, the basic schedule's idle fraction is `(k−1)/(m+k−1)`. For 8 stages, it falls from about 47% with 8 micro-batches to 18% with 32. Interleaved schedules can reduce idle time further.
 
@@ -188,9 +188,9 @@ Energy per query and energy per token answer different questions. A longer answe
 
 | **Source** | **Estimate** | **What it covers** |
 |----|----|----|
-| Epoch AI (2025) [67] | ≈ 0.3 Wh for a typical GPT-4o text query | A calculation, not a measurement, based on assumed output length, active parameter count, hardware, and utilization |
-| Google (2025) [68] | 0.24 Wh median Gemini Apps text prompt | Measured from production serving, including accelerator, host, idle capacity, and data-center overhead; reported 33× lower than a year earlier |
-| Oviedo et al. (2025) [70] | ≈ 0.31 Wh median per query for frontier-scale models; ≈ 3.91 Wh in a test-time-scaling scenario with queries 15× longer | Modeled scenarios, not measurements of every reasoning model |
+| Epoch AI (2025) [[67]](#ref-67) | ≈ 0.3 Wh for a typical GPT-4o text query | A calculation, not a measurement, based on assumed output length, active parameter count, hardware, and utilization |
+| Google (2025) [[68]](#ref-68) | 0.24 Wh median Gemini Apps text prompt | Measured from production serving, including accelerator, host, idle capacity, and data-center overhead; reported 33× lower than a year earlier |
+| Oviedo et al. (2025) [[70]](#ref-70) | ≈ 0.31 Wh median per query for frontier-scale models; ≈ 3.91 Wh in a test-time-scaling scenario with queries 15× longer | Modeled scenarios, not measurements of every reasoning model |
 
 Longer prompts add prefill work. Longer answers add decode steps, including [reasoning tokens](basics.md#13-reasoning-models-and-test-time-compute) the user never sees. An [agent](quality-and-agents.md#14-agents-tools-and-context-engineering) can repeat both phases several times per task. Batching spreads the cost of reading weights across requests, so two systems serving the same model can use different amounts of energy per token.
 
@@ -200,32 +200,32 @@ Compare configurations at the same answer quality and latency target. [Batching]
 
 ## References
 
-[6] Shoeybi et al., "Megatron-LM: Training Multi-Billion Parameter Language Models Using Model Parallelism," 2019. <https://arxiv.org/abs/1909.08053>
+<a id="ref-6"></a>[6] Shoeybi et al., "Megatron-LM: Training Multi-Billion Parameter Language Models Using Model Parallelism," 2019. <https://arxiv.org/abs/1909.08053>
 
-[7] Rajbhandari et al., "ZeRO: Memory Optimizations Toward Training Trillion Parameter Models," 2019. <https://arxiv.org/abs/1910.02054>
+<a id="ref-7"></a>[7] Rajbhandari et al., "ZeRO: Memory Optimizations Toward Training Trillion Parameter Models," 2019. <https://arxiv.org/abs/1910.02054>
 
-[11] NVIDIA, "Inside NVIDIA Rubin GPU Architecture," NVIDIA Technical Blog, July 2026. <https://developer.nvidia.com/blog/inside-nvidia-rubin-gpu-architecture-powering-the-era-of-agentic-ai/>
+<a id="ref-11"></a>[11] NVIDIA, "Inside NVIDIA Rubin GPU Architecture," NVIDIA Technical Blog, July 2026. <https://developer.nvidia.com/blog/inside-nvidia-rubin-gpu-architecture-powering-the-era-of-agentic-ai/>
 
-[12] ServeTheHome, "NVIDIA Updates Rubin GPU Specs as First Production Hardware Arrives," October 2026. <https://www.servethehome.com/nvidia-updates-rubin-gpu-specs-as-first-production-hardware-arrives/>
+<a id="ref-12"></a>[12] ServeTheHome, "NVIDIA Updates Rubin GPU Specs as First Production Hardware Arrives," October 2026. <https://www.servethehome.com/nvidia-updates-rubin-gpu-specs-as-first-production-hardware-arrives/>
 
-[13] NVIDIA, GB200 NVL72 and DGX GB200 product pages. <https://www.nvidia.com/en-us/data-center/gb200-nvl72/> and <https://www.nvidia.com/en-us/data-center/dgx-gb200/>
+<a id="ref-13"></a>[13] NVIDIA, GB200 NVL72 and DGX GB200 product pages. <https://www.nvidia.com/en-us/data-center/gb200-nvl72/> and <https://www.nvidia.com/en-us/data-center/dgx-gb200/>
 
-[14] Google Cloud, "TPU7x (Ironwood)" documentation. <https://docs.cloud.google.com/tpu/docs/tpu7x>
+<a id="ref-14"></a>[14] Google Cloud, "TPU7x (Ironwood)" documentation. <https://docs.cloud.google.com/tpu/docs/tpu7x>
 
-[15] Google Cloud Blog, "From silicon to softmax: Inside the Ironwood AI stack," November 2025. <https://cloud.google.com/blog/products/compute/inside-the-ironwood-tpu-codesigned-ai-stack>
+<a id="ref-15"></a>[15] Google Cloud Blog, "From silicon to softmax: Inside the Ironwood AI stack," November 2025. <https://cloud.google.com/blog/products/compute/inside-the-ironwood-tpu-codesigned-ai-stack>
 
-[16] Jouppi and Lakshmanamurthy, "Ironwood," Hot Chips 2025. <https://ieeexplore.ieee.org/document/11154400>
+<a id="ref-16"></a>[16] Jouppi and Lakshmanamurthy, "Ironwood," Hot Chips 2025. <https://ieeexplore.ieee.org/document/11154400>
 
-[17] Workstation Specialists, "NVIDIA Vera Rubin Explained: Chips, Racks, Specs, Power and Cooling," November 2026. <https://www.workstation.co.uk/en/technical-notes/nvidia-vera-rubin-platform-datasheet-technote?uuid=nvidia-vera-rubin-technote-article-01>
+<a id="ref-17"></a>[17] Workstation Specialists, "NVIDIA Vera Rubin Explained: Chips, Racks, Specs, Power and Cooling," November 2026. <https://www.workstation.co.uk/en/technical-notes/nvidia-vera-rubin-platform-datasheet-technote?uuid=nvidia-vera-rubin-technote-article-01>
 
-[67] Epoch AI, "How much energy does ChatGPT use?," 2025. <https://epoch.ai/gradient-updates/how-much-energy-does-chatgpt-use>
+<a id="ref-67"></a>[67] Epoch AI, "How much energy does ChatGPT use?," 2025. <https://epoch.ai/gradient-updates/how-much-energy-does-chatgpt-use>
 
-[68] Elsworth et al., "Measuring the environmental impact of delivering AI at Google Scale," 2025. <https://arxiv.org/abs/2508.15734>
+<a id="ref-68"></a>[68] Elsworth et al., "Measuring the environmental impact of delivering AI at Google Scale," 2025. <https://arxiv.org/abs/2508.15734>
 
-[70] Oviedo et al., "Energy Use of AI Inference: Efficiency Pathways, and Test-Time Scaling," 2025. <https://arxiv.org/abs/2509.20241>
+<a id="ref-70"></a>[70] Oviedo et al., "Energy Use of AI Inference: Efficiency Pathways, and Test-Time Scaling," 2025. <https://arxiv.org/abs/2509.20241>
 
-[71] Microsoft Azure Infrastructure Blog, "Inside Maia 100: Revolutionizing AI Workloads with Microsoft's Custom AI Accelerator," August 2024. <https://techcommunity.microsoft.com/blog/azureinfrastructureblog/inside-maia-100-revolutionizing-ai-workloads-with-microsofts-custom-ai-accelerat/4229118>
+<a id="ref-71"></a>[71] Microsoft Azure Infrastructure Blog, "Inside Maia 100: Revolutionizing AI Workloads with Microsoft's Custom AI Accelerator," August 2024. <https://techcommunity.microsoft.com/blog/azureinfrastructureblog/inside-maia-100-revolutionizing-ai-workloads-with-microsofts-custom-ai-accelerat/4229118>
 
-[72] Microsoft, "Maia 200: The AI accelerator built for inference," January 2026. <https://blogs.microsoft.com/blog/2026/01/26/maia-200-the-ai-accelerator-built-for-inference/>
+<a id="ref-72"></a>[72] Microsoft, "Maia 200: The AI accelerator built for inference," January 2026. <https://blogs.microsoft.com/blog/2026/01/26/maia-200-the-ai-accelerator-built-for-inference/>
 
-[73] Microsoft, "Microsoft to expand Azure Maia system to multi-gigawatt deployments," October 2026. <https://blogs.microsoft.com/blog/2026/10/12/microsoft-to-expand-azure-maia-system-to-multi-gigawatt-deployments/>
+<a id="ref-73"></a>[73] Microsoft, "Microsoft to expand Azure Maia system to multi-gigawatt deployments," October 2026. <https://blogs.microsoft.com/blog/2026/10/12/microsoft-to-expand-azure-maia-system-to-multi-gigawatt-deployments/>

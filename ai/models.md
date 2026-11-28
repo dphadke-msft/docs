@@ -33,7 +33,7 @@ A **closed** (proprietary) model is available only through an API or hosted prod
 
 An **open-weight** model makes its trained parameters available for download, usually with inference code, a tokenizer and a model card. With suitable hardware, you can run, quantize, fine-tune or redistribute it as the license permits. Without the training data and full recipe, you can modify the checkpoint but cannot rebuild it from source.
 
-**Open-source AI** means more than downloadable weights. The Open Source Initiative's Open Source AI Definition 1.0 (2024) [18] requires the freedom to use, study, modify and share the system. It specifies what you need to make modifications, under OSI-approved terms:
+**Open-source AI** means more than downloadable weights. The Open Source Initiative's Open Source AI Definition 1.0 (2024) [[18]](#ref-18) requires the freedom to use, study, modify and share the system. It specifies what you need to make modifications, under OSI-approved terms:
 
 - Information about the training data detailed enough for a skilled person to build a substantially equivalent system.
 - The complete code used to train and run the system.
@@ -44,7 +44,7 @@ Few large models meet this standard. Ai2's OLMo and EleutherAI's Pythia are exam
 **Check the license of the specific checkpoint**, including any base model you fine-tune. A derivative inherits obligations from its base.
 
 - **Permissive licenses** allow use, modification and redistribution with few conditions. Examples include Apache 2.0 (gpt-oss) and MIT (DeepSeek and Microsoft's Phi).
-- **Custom licenses** can impose revenue or user thresholds, branding requirements or service restrictions. Meta's Llama 4 Community License [20], for example, requires “Built with Llama” branding and a separate license above 700 million monthly active users. See [Appendix C](models.md#appendix-c-evaluation-of-frontier-and-open-weight-models) for release-specific terms.
+- **Custom licenses** can impose revenue or user thresholds, branding requirements or service restrictions. Meta's Llama 4 Community License [[20]](#ref-20), for example, requires “Built with Llama” branding and a separate license above 700 million monthly active users. See [Appendix C](models.md#appendix-c-evaluation-of-frontier-and-open-weight-models) for release-specific terms.
 - **Acceptable-use policies** can apply in addition to either license type.
 
 ### 11.2 Trade-offs
@@ -67,7 +67,7 @@ Use a closed API when you need frontier capability without running a serving sta
 
 Size **memory for all weights**, even when a mixture-of-experts (MoE) model uses only some of them for each token. Weight memory is parameters × bytes per parameter. Allow additional memory for the KV cache, which grows with context length and concurrency (sections [6](basics.md#6-inference) to [10](hardware-and-scaling.md#10-scaling-vertical-versus-horizontal)).
 
-OpenAI's gpt-oss-120b [19] illustrates the difference between compute and capacity:
+OpenAI's gpt-oss-120b [[19]](#ref-19) illustrates the difference between compute and capacity:
 
 - **Compute per token:** The model has 117 billion parameters across 36 layers. It routes each token to 4 of 128 experts, activating only 5.1 billion parameters: `2 × 5.1 × 10⁹ ≈ 10` GFLOPs.
 - **Weight memory:** At ≈ 4.25 bits per parameter (4-bit elements plus a shared 8-bit scale per 32-element block), 117 × 10⁹ parameters would take ≈ 62 GB, versus 234 GB in BF16: a 3.8× reduction. Only the MoE weights use the post-trained MXFP4 format. The other weights retain higher precision, so the real checkpoint is larger than this estimate. It fits on a single 80 GB GPU such as an H100.
@@ -88,7 +88,7 @@ Inventory model versions and licenses in an AI bill of materials, isolate the in
 
 **Snapshot: November 26, 2026.** The models below were generally available on that date. Use the comparison to shortlist releases, not to select a deployment on benchmark rank alone. Follow your organization's approved-tool and procurement policies, then test the configuration you plan to run on representative tasks ([section 12](quality-and-agents.md#12-what-model-performance-and-correctness-depend-on)).
 
-Figures are vendor-reported unless identified as independent. Independent sources include the Artificial Analysis Intelligence Index v5.0.1 (AA Index) [28], the LMArena text leaderboard [29], and Epoch AI. Vendors select which results to publish, and rankings change monthly.
+Figures are vendor-reported unless identified as independent. Independent sources include the Artificial Analysis Intelligence Index v5.0.1 (AA Index) [[28]](#ref-28), the LMArena text leaderboard [[29]](#ref-29), and Epoch AI. Vendors select which results to publish, and rankings change monthly.
 
 ### 1. The landscape in November 2026
 
@@ -96,7 +96,7 @@ The size of the gap between closed and open-weight models depends on the measure
 
 | Measure | Closed versus open-weight |
 |----|----|
-| Epoch Capabilities Index [27] | Since January 2026, Epoch estimates an average open-weight lag of about 4 months, or 8 index points. Its cyber capability estimate is 6 to 7 months. Epoch warns that private benchmarks show weaker open-model results, so the gap may be larger. |
+| Epoch Capabilities Index [[27]](#ref-27) | Since January 2026, Epoch estimates an average open-weight lag of about 4 months, or 8 index points. Its cyber capability estimate is 6 to 7 months. Epoch warns that private benchmarks show weaker open-model results, so the gap may be larger. |
 | AA Index | Claude Fable 5.2 leads at 64.6. Kimi K3.1 Pro is the highest-scoring released open-weight model at 46.5. |
 | LMArena text | Gemini 4 Carbon leads at 1527; Kimi K3 leads open models at 1488. |
 
@@ -110,11 +110,11 @@ These models are available through vendor APIs and cloud marketplaces. Prices ar
 
 | Provider (release) | Model | Context | Input / output price |
 |----|----|----|----|
-| OpenAI, US (Nov 2026) [30] | GPT-6.2 Astra; GPT-6.2 Sol | About 1M | Astra: \$8/\$40; Sol: \$2/\$10 |
-| Anthropic, US (Sep 2026) [31] [32] | Claude Opus 5.5; Claude Sonnet 5.5 | 1M | Opus: \$4/\$20; Sonnet: \$2/\$10 |
+| OpenAI, US (Nov 2026) [[30]](#ref-30) | GPT-6.2 Astra; GPT-6.2 Sol | About 1M | Astra: \$8/\$40; Sol: \$2/\$10 |
+| Anthropic, US (Sep 2026) [[31]](#ref-31) [[32]](#ref-32) | Claude Opus 5.5; Claude Sonnet 5.5 | 1M | Opus: \$4/\$20; Sonnet: \$2/\$10 |
 | Anthropic, US (Nov 2026) | Claude Fable 5.2 | 1M | \$8/\$40 |
-| Google, US (Nov 2026) [33] | Gemini 4 Carbon; Gemini 4 Hydrogen | 1M | Carbon: \$2/\$10 introductory, \$4/\$20 from Dec 1, 2026. Hydrogen: \$1.50/\$7.50; free tier available. |
-| xAI, US (Sep 2026) [34] | Grok 4.7 | 500K | \$2/\$6 for prompts below 200K tokens |
+| Google, US (Nov 2026) [[33]](#ref-33) | Gemini 4 Carbon; Gemini 4 Hydrogen | 1M | Carbon: \$2/\$10 introductory, \$4/\$20 from Dec 1, 2026. Hydrogen: \$1.50/\$7.50; free tier available. |
+| xAI, US (Sep 2026) [[34]](#ref-34) | Grok 4.7 | 500K | \$2/\$6 for prompts below 200K tokens |
 
 **GPT-6.2 Astra and Sol.** Consider Astra for complex deliverables such as financial models, legal analysis and slide decks, or for terminal-based science workflows. Consider Sol for high-volume coding agents.
 
@@ -148,16 +148,16 @@ The table lists developer and jurisdiction for procurement checks, not as measur
 
 | Model and publisher | Parameters | Context (tokens) | License |
 |----|----|----|----|
-| Kimi K3.1 Pro [35] — Moonshot AI, China (Nov 2026) | MoE: 2.8T total, 104B active | 1M | Custom MIT-derived; revenue and user-count terms |
-| Qwen3.8-2.4T-A95B; Qwen3.8-27B [36] — Alibaba, China (Aug 2026) | Flagship MoE: 2.4T total, 95B active; 27B sibling: dense | Flagship: 262K native, extensible to 1.01M | Flagship: custom commercial threshold; 27B: Apache 2.0 |
-| DeepSeek-V4-Pro [37] — DeepSeek, China (Aug 2026) | MoE: 1.7T total, 49B active | 1M | MIT |
-| GLM-5.3 [38] — Z.ai, China (Aug 2026) | MoE: 753B total, about 40B active | 1M | Custom; earlier GLM releases used MIT |
-| Mistral Large 4 [39] — Mistral AI, France (Nov 2026) | MoE: 1.05T total, 52B active | 1M | Modified MIT; separate license for Model-as-a-Service |
-| Muse Spark Open [40] — Meta, US (Oct 2026) | MoE: 816B total, 42B active | 1M | Muse Model License; commercial use restricted |
-| Nemotron 3 Ultra [41] — NVIDIA, US (Jun 2026) | Hybrid Mamba-attention MoE: 550B total, 55B active | Up to 1M | OpenMDW-1.1; training data released |
+| Kimi K3.1 Pro [[35]](#ref-35) — Moonshot AI, China (Nov 2026) | MoE: 2.8T total, 104B active | 1M | Custom MIT-derived; revenue and user-count terms |
+| Qwen3.8-2.4T-A95B; Qwen3.8-27B [[36]](#ref-36) — Alibaba, China (Aug 2026) | Flagship MoE: 2.4T total, 95B active; 27B sibling: dense | Flagship: 262K native, extensible to 1.01M | Flagship: custom commercial threshold; 27B: Apache 2.0 |
+| DeepSeek-V4-Pro [[37]](#ref-37) — DeepSeek, China (Aug 2026) | MoE: 1.7T total, 49B active | 1M | MIT |
+| GLM-5.3 [[38]](#ref-38) — Z.ai, China (Aug 2026) | MoE: 753B total, about 40B active | 1M | Custom; earlier GLM releases used MIT |
+| Mistral Large 4 [[39]](#ref-39) — Mistral AI, France (Nov 2026) | MoE: 1.05T total, 52B active | 1M | Modified MIT; separate license for Model-as-a-Service |
+| Muse Spark Open [[40]](#ref-40) — Meta, US (Oct 2026) | MoE: 816B total, 42B active | 1M | Muse Model License; commercial use restricted |
+| Nemotron 3 Ultra [[41]](#ref-41) — NVIDIA, US (Jun 2026) | Hybrid Mamba-attention MoE: 550B total, 55B active | Up to 1M | OpenMDW-1.1; training data released |
 | gpt-oss-120b; gpt-oss-20b — OpenAI, US (Aug 2025) | 120b MoE: 117B total, 5.1B active | 128K | Apache 2.0 |
-| Gemma 4 [42] — Google DeepMind, US (Apr 2026) | E2B to 31B, including a 26B MoE | Up to 256K | Apache 2.0 |
-| Phi-4-reasoning-vision-15B [43] — Microsoft, US (Mar 2026) | 15B | 16K | MIT |
+| Gemma 4 [[42]](#ref-42) — Google DeepMind, US (Apr 2026) | E2B to 31B, including a 26B MoE | Up to 256K | Apache 2.0 |
+| Phi-4-reasoning-vision-15B [[43]](#ref-43) — Microsoft, US (Mar 2026) | 15B | 16K | MIT |
 
 **Read scores within the same benchmark version.** Terminal-Bench 2.1 and 4.0, for example, are not interchangeable. Vendors often compare with older closed releases. Parity on one test does not imply parity on your workload; independent indices put most of these models well below the closed leaders.
 
@@ -225,42 +225,42 @@ For the configuration you choose, apply the evaluation and version-pinning contr
 
 ## References
 
-[18] Open Source Initiative, "The Open Source AI Definition 1.0," 2024. <https://opensource.org/ai/open-source-ai-definition>
+<a id="ref-18"></a>[18] Open Source Initiative, "The Open Source AI Definition 1.0," 2024. <https://opensource.org/ai/open-source-ai-definition>
 
-[19] OpenAI, "Introducing gpt-oss," August 5, 2025, and the gpt-oss model repository. <https://openai.com/index/introducing-gpt-oss/>
+<a id="ref-19"></a>[19] OpenAI, "Introducing gpt-oss," August 5, 2025, and the gpt-oss model repository. <https://openai.com/index/introducing-gpt-oss/>
 
-[20] Meta, "Llama 4 Community License Agreement," effective April 5, 2025. <https://www.llama.com/llama4/license/>
+<a id="ref-20"></a>[20] Meta, "Llama 4 Community License Agreement," effective April 5, 2025. <https://www.llama.com/llama4/license/>
 
-[27] Epoch AI, "Open-weight vs. closed models: the capabilities gap," May 2026, and open-models topic page. <https://epoch.ai/data-insights/open-closed-eci-gap>
+<a id="ref-27"></a>[27] Epoch AI, "Open-weight vs. closed models: the capabilities gap," May 2026, and open-models topic page. <https://epoch.ai/data-insights/open-closed-eci-gap>
 
-[28] Artificial Analysis, LLM leaderboard and Intelligence Index v5.0.1, November 2026. <https://artificialanalysis.ai/leaderboards/models>
+<a id="ref-28"></a>[28] Artificial Analysis, LLM leaderboard and Intelligence Index v5.0.1, November 2026. <https://artificialanalysis.ai/leaderboards/models>
 
-[29] LMArena text leaderboard, November 2026. <https://arena.ai/leaderboard/chat/text>
+<a id="ref-29"></a>[29] LMArena text leaderboard, November 2026. <https://arena.ai/leaderboard/chat/text>
 
-[30] OpenAI, "Introducing GPT-6.2 Astra and Sol," November 2026. <https://openai.com/index/introducing-gpt-6-2-astra-sol/>
+<a id="ref-30"></a>[30] OpenAI, "Introducing GPT-6.2 Astra and Sol," November 2026. <https://openai.com/index/introducing-gpt-6-2-astra-sol/>
 
-[31] Anthropic, "Claude Opus 5.5" and system card, September 2026. <https://www.anthropic.com/claude-opus-5-5>
+<a id="ref-31"></a>[31] Anthropic, "Claude Opus 5.5" and system card, September 2026. <https://www.anthropic.com/claude-opus-5-5>
 
-[32] Anthropic, "Claude Sonnet 5.5," September 2026. <https://www.anthropic.com/claude-sonnet-5-5>
+<a id="ref-32"></a>[32] Anthropic, "Claude Sonnet 5.5," September 2026. <https://www.anthropic.com/claude-sonnet-5-5>
 
-[33] Google DeepMind, "Gemini 4 Carbon" model card, November 2026. <https://deepmind.google/models/model-cards/gemini-4-carbon/>
+<a id="ref-33"></a>[33] Google DeepMind, "Gemini 4 Carbon" model card, November 2026. <https://deepmind.google/models/model-cards/gemini-4-carbon/>
 
-[34] xAI, "Grok 4.7," September 2026. <https://x.ai/news/grok-4-7>
+<a id="ref-34"></a>[34] xAI, "Grok 4.7," September 2026. <https://x.ai/news/grok-4-7>
 
-[35] Moonshot AI, Kimi K3.1 Pro model card. <https://huggingface.co/moonshotai/Kimi-K3.1-Pro>
+<a id="ref-35"></a>[35] Moonshot AI, Kimi K3.1 Pro model card. <https://huggingface.co/moonshotai/Kimi-K3.1-Pro>
 
-[36] Alibaba Qwen, Qwen3.8-2.4T-A95B model card. <https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B>
+<a id="ref-36"></a>[36] Alibaba Qwen, Qwen3.8-2.4T-A95B model card. <https://huggingface.co/Qwen/Qwen3.8-2.4T-A95B>
 
-[37] DeepSeek, DeepSeek-V4-Pro-0813 model card. <https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813>
+<a id="ref-37"></a>[37] DeepSeek, DeepSeek-V4-Pro-0813 model card. <https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813>
 
-[38] Z.ai, GLM-5.3 model card. <https://huggingface.co/zai-org/GLM-5.3>
+<a id="ref-38"></a>[38] Z.ai, GLM-5.3 model card. <https://huggingface.co/zai-org/GLM-5.3>
 
-[39] Mistral AI, "Mistral Large 4," November 2026. <https://mistral.ai/news/mistral-large-4-oss/>
+<a id="ref-39"></a>[39] Mistral AI, "Mistral Large 4," November 2026. <https://mistral.ai/news/mistral-large-4-oss/>
 
-[40] Meta, "Muse Spark Open," October 2026. <https://research.meta.ai/blog/muse-spark-open>
+<a id="ref-40"></a>[40] Meta, "Muse Spark Open," October 2026. <https://research.meta.ai/blog/muse-spark-open>
 
-[41] NVIDIA, "Nemotron 3 Ultra." <https://research.nvidia.com/labs/nemotron/Nemotron-3-Ultra/>
+<a id="ref-41"></a>[41] NVIDIA, "Nemotron 3 Ultra." <https://research.nvidia.com/labs/nemotron/Nemotron-3-Ultra/>
 
-[42] Google, Gemma 4 model card. <https://ai.google.dev/gemma/docs/core/model_card_4>
+<a id="ref-42"></a>[42] Google, Gemma 4 model card. <https://ai.google.dev/gemma/docs/core/model_card_4>
 
-[43] Microsoft Research, "Phi-4-reasoning-vision and the lessons of training a multimodal reasoning model," March 2026. <https://www.microsoft.com/en-us/research/blog/phi-4-reasoning-vision-and-the-lessons-of-training-a-multimodal-reasoning-model/>
+<a id="ref-43"></a>[43] Microsoft Research, "Phi-4-reasoning-vision and the lessons of training a multimodal reasoning model," March 2026. <https://www.microsoft.com/en-us/research/blog/phi-4-reasoning-vision-and-the-lessons-of-training-a-multimodal-reasoning-model/>

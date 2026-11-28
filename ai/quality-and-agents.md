@@ -49,7 +49,7 @@ Choosing a checkpoint fixes its training history. You can fine-tune open weights
 
 Training coverage matters for specialized tasks; the cutoff matters for recent facts. Benchmark scores can overstate both kinds of capability if test questions leaked into the training set. A correct answer to a familiar question is weak evidence that the model can handle a new one.
 
-Kalai et al. (2025) [21] separate two reasons for *hallucination*: a model may not have learned to distinguish a plausible falsehood from a fact, and accuracy-only scoring rewards it for guessing anyway. To see the incentive, give a correct answer 1 point, an abstention 0, and a wrong answer a penalty of `λ` points. If `c` is the probability that the answer is correct, answering beats abstaining when:
+Kalai et al. (2025) [[21]](#ref-21) separate two reasons for *hallucination*: a model may not have learned to distinguish a plausible falsehood from a fact, and accuracy-only scoring rewards it for guessing anyway. To see the incentive, give a correct answer 1 point, an abstention 0, and a wrong answer a penalty of `λ` points. If `c` is the probability that the answer is correct, answering beats abstaining when:
 
 ```text
 c − λ·(1 − c) > 0 ⇔ c > λ / (1 + λ)
@@ -57,7 +57,7 @@ c − λ·(1 − c) > 0 ⇔ c > λ / (1 + λ)
 
 With accuracy-only grading (`λ = 0`), even a small chance of being right makes guessing worthwhile. With `λ = 1`, confidence must exceed 50%; with `λ = 3`, it must exceed 75%.
 
-OpenAI’s SimpleQA results [21] show why the scoring rule matters:
+OpenAI’s SimpleQA results [[21]](#ref-21) show why the scoring rule matters:
 
 | Model | Correct | Wrong | Abstained | Points per question (`λ = 1`) |
 |---|---:|---:|---:|---:|
@@ -70,11 +70,11 @@ Post-training can reward the wrong behavior. A model can earn a high score with 
 
 ### 12.3 Input-time determinants: prompt and context
 
-**Format.** Sclar et al. (ICLR 2024) [22] changed separators, casing, and spacing without changing the meaning of the prompts. LLaMA-2-13B’s accuracy varied by up to 76 percentage points between formats. Across more than 50 tasks and several models, the average spread was about 10 points. Few-shot examples, larger models, and instruction tuning did not eliminate it. Test more than one equivalent format: a ranking from one template can reverse on another.
+**Format.** Sclar et al. (ICLR 2024) [[22]](#ref-22) changed separators, casing, and spacing without changing the meaning of the prompts. LLaMA-2-13B’s accuracy varied by up to 76 percentage points between formats. Across more than 50 tasks and several models, the average spread was about 10 points. Few-shot examples, larger models, and instruction tuning did not eliminate it. Test more than one equivalent format: a ranking from one template can reverse on another.
 
 **Chat template.** Role markers and special tokens tell the model how to interpret a conversation. Both gpt-oss models, for example, were trained on the harmony response format and require it. If open weights perform poorly in a new runtime, check the rendered template before rewriting the user’s question.
 
-**Evidence placement.** In “Lost in the Middle,” Liu et al. (TACL 2024) [23] moved the relevant passage within a long input. On the models tested, performance was often highest at the beginning or end and lowest in the middle, even for long-context models. In one multi-document question-answering test, GPT-3.5-Turbo did worse with the answer in the middle than with no documents at all (56.1% closed-book accuracy). A context window tells you what fits, not what the model will use. Test a few well-ranked passages before adding more.
+**Evidence placement.** In “Lost in the Middle,” Liu et al. (TACL 2024) [[23]](#ref-23) moved the relevant passage within a long input. On the models tested, performance was often highest at the beginning or end and lowest in the middle, even for long-context models. In one multi-document question-answering test, GPT-3.5-Turbo did worse with the answer in the middle than with no documents at all (56.1% closed-book accuracy). A context window tells you what fits, not what the model will use. Test a few well-ranked passages before adding more.
 
 **Untrusted text.** Instructions inside a retrieved document, web page, or email can change an answer. Section [15.3](security.md#153-applications-and-agents-prompt-injection-and-excessive-agency) explains this *prompt injection* and the controls that do not depend on the model.
 
@@ -94,7 +94,7 @@ Quantization (section [7](basics.md#7-numerical-precision)) saves memory and ban
 
 Temperature zero removes sampling, not numerical variation. A kernel may sum floating-point values in a different order when server load changes the batch size. Rounding then changes the result.
 
-He et al. (Thinking Machines Lab, 2025) [24] ran the same prompt 1,000 times at temperature zero on Qwen3-235B-A22B. They saw 80 distinct outputs, diverging around the 103rd token. With batch-invariant RMSNorm, matrix multiplication, and attention kernels, all 1,000 outputs matched. Repeatability had a cost in a separate Qwen3-8B test: 42 seconds versus 26 seconds for default vLLM (about 1.6× the runtime). Use deterministic runs for regression tests and audits; measure the throughput cost before enabling them in production.
+He et al. (Thinking Machines Lab, 2025) [[24]](#ref-24) ran the same prompt 1,000 times at temperature zero on Qwen3-235B-A22B. They saw 80 distinct outputs, diverging around the 103rd token. With batch-invariant RMSNorm, matrix multiplication, and attention kernels, all 1,000 outputs matched. Repeatability had a cost in a separate Qwen3-8B test: 42 seconds versus 26 seconds for default vLLM (about 1.6× the runtime). Use deterministic runs for regression tests and audits; measure the throughput cost before enabling them in production.
 
 Hardware can also return a wrong number without signaling an error. Silent corruption in an accelerator or its high-bandwidth memory (HBM) can damage a training checkpoint or cause sporadic inference errors. For hardware reliability, availability, and serviceability (RAS), see sections [9.4](hardware-and-scaling.md#94-power-cooling-and-reliability) and [17](basics.md#17-implications-for-platform-and-firmware-engineering).
 
@@ -116,9 +116,9 @@ Hardware can also return a wrong number without signaling an error. Silent corru
 | Serving nondeterminism | Batch-dependent floating-point reduction order | Different answers to the same prompt at temperature 0 | Batch-invariant kernels for testing; tolerance-based tests |
 | Hardware faults | Silent data corruption; failing HBM or links | Rare, irreproducible wrong outputs | Fleet screening, in-field self-test, error telemetry |
 
-A stable service name does not guarantee stable behavior. Chen, Zaharia, and Zou (2023) [25] compared GPT-4 and GPT-3.5 in March and June 2023. GPT-4’s accuracy on their prime-versus-composite task fell from 84% to 51%, partly because it responded less well to chain-of-thought prompting. GPT-3.5 improved on that task; both models made more formatting errors in generated code. This was a change on particular tests, not an across-the-board decline. Pinning an open-weight checkpoint fixes the weights, but not the template, precision, runtime, or inputs.
+A stable service name does not guarantee stable behavior. Chen, Zaharia, and Zou (2023) [[25]](#ref-25) compared GPT-4 and GPT-3.5 in March and June 2023. GPT-4’s accuracy on their prime-versus-composite task fell from 84% to 51%, partly because it responded less well to chain-of-thought prompting. GPT-3.5 improved on that task; both models made more formatting errors in generated code. This was a change on particular tests, not an across-the-board decline. Pinning an open-weight checkpoint fixes the weights, but not the template, precision, runtime, or inputs.
 
-*Model collapse* happens across training generations, not across turns in a chat. Shumailov et al. (Nature, 2024) [26] found that indiscriminately training successive models on generated data could irreversibly lose rare cases from the original distribution. They observed this in LLMs and simpler generative models. Preserve human-generated examples and track where training data came from.
+*Model collapse* happens across training generations, not across turns in a chat. Shumailov et al. (Nature, 2024) [[26]](#ref-26) found that indiscriminately training successive models on generated data could irreversibly lose rare cases from the original distribution. They observed this in LLMs and simpler generative models. Preserve human-generated examples and track where training data came from.
 
 ### 12.6 Measuring and controlling quality
 
@@ -144,21 +144,21 @@ If the final value is wrong, inspect the search request, the returned passage, a
 
 *Tool calling* (function calling) defines what the model can request. The host supplies a tool name, description, and JSON Schema for the arguments. Structured decoding can constrain the request to that schema (section [6.6](basics.md#66-faster-decoding-disaggregated-serving-and-structured-output)). Valid syntax does not establish that the model chose the right manual or has permission to read it.
 
-The *Model Context Protocol* (MCP) connects hosts to tool providers. In revision 2026-07-28 [60], the host’s client exchanges JSON-RPC 2.0 messages with a server. A server can offer *tools* (discover with `tools/list`, invoke with `tools/call`), *resources* (data), and *prompts* (templates). The standard transports are newline-delimited JSON-RPC over subprocess standard input and output (stdio), and Streamable HTTP. Check the revision both sides implement: revisions differ, for example, on whether to initialize a session first.
+The *Model Context Protocol* (MCP) connects hosts to tool providers. In revision 2026-07-28 [[60]](#ref-60), the host’s client exchanges JSON-RPC 2.0 messages with a server. A server can offer *tools* (discover with `tools/list`, invoke with `tools/call`), *resources* (data), and *prompts* (templates). The standard transports are newline-delimited JSON-RPC over subprocess standard input and output (stdio), and Streamable HTTP. Check the revision both sides implement: revisions differ, for example, on whether to initialize a session first.
 
 ### 14.3 Context engineering and retrieval
 
-*Context engineering* means deciding what the model needs for its next step: instructions, tool definitions, retrieved data, and relevant history (Anthropic, 2025) [61]. In the lookup, keep the passage and its source together; omit unrelated search hits. Extra tokens cost prefill compute and KV-cache memory, and can make relevant details harder to use (section [12.3](#123-input-time-determinants-prompt-and-context)). In longer sessions, trim or summarize old turns, load tool definitions on demand, and keep notes outside the context as *memory* to read back when needed.
+*Context engineering* means deciding what the model needs for its next step: instructions, tool definitions, retrieved data, and relevant history (Anthropic, 2025) [[61]](#ref-61). In the lookup, keep the passage and its source together; omit unrelated search hits. Extra tokens cost prefill compute and KV-cache memory, and can make relevant details harder to use (section [12.3](#123-input-time-determinants-prompt-and-context)). In longer sessions, trim or summarize old turns, load tool definitions on demand, and keep notes outside the context as *memory* to read back when needed.
 
-*Retrieval-augmented generation* (RAG; Lewis et al., 2020) [62] fetches passages from an external index for the model to use in its answer. The manual search illustrates what to evaluate: did retrieval find the relevant passage (recall), did it come from the right revision (provenance), where did it appear in the prompt, and how long did the lookup take? A longer context can hold more of the manual, but costs more per request and does not guarantee that the model will use a passage in the middle [23].
+*Retrieval-augmented generation* (RAG; Lewis et al., 2020) [[62]](#ref-62) fetches passages from an external index for the model to use in its answer. The manual search illustrates what to evaluate: did retrieval find the relevant passage (recall), did it come from the right revision (provenance), where did it appear in the prompt, and how long did the lookup take? A longer context can hold more of the manual, but costs more per request and does not guarantee that the model will use a passage in the middle [[23]](#ref-23).
 
 ### 14.4 Instructions, prompts and skills
 
 Three kinds of text reach the model before it acts. Each one is context, so each costs tokens and competes for attention (section [12.3](#123-input-time-determinants-prompt-and-context)).
 
 - A *prompt* is the request for this task: the goal, the inputs, and the form of the answer.
-- *Instructions* apply across tasks. A system prompt is one example. Another is a file in a repository that tells an agent how to build and test the project. Hosts often load instructions on every request. GitHub Copilot, for example, reads its repository-wide instructions file on each chat or agent request [79]. The open `AGENTS.md` format gives agents a predictable place for build steps, tests, and conventions [77].
-- A *skill* is a folder that contains a `SKILL.md` file and, optionally, scripts and reference files [75]. At startup, the host loads only each skill's name and description, about 100 tokens per skill according to the specification. The model reads the full `SKILL.md` when a task matches the description. It opens other files only when it needs them. This *progressive disclosure* lets an agent hold many skills without paying for all of them in every request.
+- *Instructions* apply across tasks. A system prompt is one example. Another is a file in a repository that tells an agent how to build and test the project. Hosts often load instructions on every request. GitHub Copilot, for example, reads its repository-wide instructions file on each chat or agent request [[79]](#ref-79). The open `AGENTS.md` format gives agents a predictable place for build steps, tests, and conventions [[77]](#ref-77).
+- A *skill* is a folder that contains a `SKILL.md` file and, optionally, scripts and reference files [[75]](#ref-75). At startup, the host loads only each skill's name and description, about 100 tokens per skill according to the specification. The model reads the full `SKILL.md` when a task matches the description. It opens other files only when it needs them. This *progressive disclosure* lets an agent hold many skills without paying for all of them in every request.
 
 The three differ in when the text enters the context and who decides. Instructions are usually always present. The model chooses a skill from its description. A tool result arrives only when the model requests the tool. When an agent behaves unexpectedly, check which of these entered the context before you change the model or rewrite the prompt.
 
@@ -170,26 +170,26 @@ Keep the host’s permissions independent of retrieved text (section [15.3](secu
 
 ## References
 
-[21] Kalai, Nachum, Vempala, and Zhang, "Why Language Models Hallucinate," OpenAI, September 2025. <https://arxiv.org/abs/2509.04664>
+<a id="ref-21"></a>[21] Kalai, Nachum, Vempala, and Zhang, "Why Language Models Hallucinate," OpenAI, September 2025. <https://arxiv.org/abs/2509.04664>
 
-[22] Sclar, Choi, Tsvetkov, and Suhr, "Quantifying Language Models' Sensitivity to Spurious Features in Prompt Design," ICLR 2024. <https://arxiv.org/abs/2310.11324>
+<a id="ref-22"></a>[22] Sclar, Choi, Tsvetkov, and Suhr, "Quantifying Language Models' Sensitivity to Spurious Features in Prompt Design," ICLR 2024. <https://arxiv.org/abs/2310.11324>
 
-[23] Liu et al., "Lost in the Middle: How Language Models Use Long Contexts," Transactions of the ACL 12, 2024. <https://doi.org/10.1162/tacl_a_00638>
+<a id="ref-23"></a>[23] Liu et al., "Lost in the Middle: How Language Models Use Long Contexts," Transactions of the ACL 12, 2024. <https://doi.org/10.1162/tacl_a_00638>
 
-[24] He et al., "Defeating Nondeterminism in LLM Inference," Thinking Machines Lab, September 2025. <https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/>
+<a id="ref-24"></a>[24] He et al., "Defeating Nondeterminism in LLM Inference," Thinking Machines Lab, September 2025. <https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/>
 
-[25] Chen, Zaharia, and Zou, "How Is ChatGPT's Behavior Changing over Time?" arXiv:2307.09009, 2023. <https://arxiv.org/abs/2307.09009>
+<a id="ref-25"></a>[25] Chen, Zaharia, and Zou, "How Is ChatGPT's Behavior Changing over Time?" arXiv:2307.09009, 2023. <https://arxiv.org/abs/2307.09009>
 
-[26] Shumailov et al., "AI models collapse when trained on recursively generated data," Nature 631, 2024. <https://doi.org/10.1038/s41586-024-07566-y>
+<a id="ref-26"></a>[26] Shumailov et al., "AI models collapse when trained on recursively generated data," Nature 631, 2024. <https://doi.org/10.1038/s41586-024-07566-y>
 
-[60] Model Context Protocol specification, revision 2026-07-28. <https://modelcontextprotocol.io/specification/2026-07-28>
+<a id="ref-60"></a>[60] Model Context Protocol specification, revision 2026-07-28. <https://modelcontextprotocol.io/specification/2026-07-28>
 
-[61] Anthropic, "Effective context engineering for AI agents," 2025. <https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents>
+<a id="ref-61"></a>[61] Anthropic, "Effective context engineering for AI agents," 2025. <https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents>
 
-[62] Lewis et al., "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks," 2020. <https://arxiv.org/abs/2005.11401>
+<a id="ref-62"></a>[62] Lewis et al., "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks," 2020. <https://arxiv.org/abs/2005.11401>
 
-[75] Agent Skills, "Specification." <https://agentskills.io/specification>
+<a id="ref-75"></a>[75] Agent Skills, "Specification." <https://agentskills.io/specification>
 
-[77] "AGENTS.md: a simple, open format for guiding coding agents." <https://agents.md>
+<a id="ref-77"></a>[77] "AGENTS.md: a simple, open format for guiding coding agents." <https://agents.md>
 
-[79] Harrison, "5 tips for writing better custom instructions for Copilot," GitHub Blog, September 2025 (updated June 2026). <https://github.blog/ai-and-ml/github-copilot/5-tips-for-writing-better-custom-instructions-for-copilot/>
+<a id="ref-79"></a>[79] Harrison, "5 tips for writing better custom instructions for Copilot," GitHub Blog, September 2025 (updated June 2026). <https://github.blog/ai-and-ml/github-copilot/5-tips-for-writing-better-custom-instructions-for-copilot/>

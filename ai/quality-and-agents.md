@@ -4,7 +4,7 @@
 
 When an answer is wrong, first check what the model saw. Then check what changed between the last good run and the failing one. For an agent, that comparison includes tool requests and results, not just the final answer.
 
-Related pages: [AI fundamentals](basics.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [glossary](basics.md#appendix-b-glossary).
+Related pages: [AI fundamentals](basics.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Working with agents](working-with-agents.md), [glossary](basics.md#appendix-b-glossary).
 
 ## Contents
 
@@ -16,6 +16,11 @@ Related pages: [AI fundamentals](basics.md), [Hardware and scaling](hardware-and
   - [12.5 Degradation modes](#125-degradation-modes)
   - [12.6 Measuring and controlling quality](#126-measuring-and-controlling-quality)
 - [14. Agents, tools and context engineering](#14-agents-tools-and-context-engineering)
+  - [14.1 The agent loop](#141-the-agent-loop)
+  - [14.2 Tools and MCP](#142-tools-and-mcp)
+  - [14.3 Context engineering and retrieval](#143-context-engineering-and-retrieval)
+  - [14.4 Instructions, prompts and skills](#144-instructions-prompts-and-skills)
+  - [14.5 Limits, permissions and checkpoints](#145-limits-permissions-and-checkpoints)
 - [References](#references)
 
 ## 12. What model performance and correctness depend on
@@ -121,6 +126,8 @@ A stable service name does not guarantee stable behavior. Chen, Zaharia, and Zou
 
 ## 14. Agents, tools and context engineering
 
+### 14.1 The agent loop
+
 An *agent* is a model running in a loop controlled by a host application. The model can ask for a tool; the host decides whether to execute it. Consider a user asking, “What timeout does the current manual specify?”
 
 1. **Request.** The host gives the model the question and a read-only manual-search tool. The model returns a structured search request for the timeout, not a timeout value.
@@ -130,13 +137,31 @@ An *agent* is a model running in a loop controlled by a host application. The mo
 
 If the final value is wrong, inspect the search request, the returned passage, and the answer in order. A search that returned the old manual needs a different fix from a model that misquoted the current one. Each model turn adds another prefill and decode pass; keeping irrelevant search results in the history also enlarges later requests.
 
+### 14.2 Tools and MCP
+
 *Tool calling* (function calling) defines what the model can request. The host supplies a tool name, description, and JSON Schema for the arguments. Structured decoding can constrain the request to that schema (section [6.6](basics.md#66-faster-decoding-disaggregated-serving-and-structured-output)). Valid syntax does not establish that the model chose the right manual or has permission to read it.
 
 The *Model Context Protocol* (MCP) connects hosts to tool providers. In revision 2026-07-28 [60], the host’s client exchanges JSON-RPC 2.0 messages with a server. A server can offer *tools* (discover with `tools/list`, invoke with `tools/call`), *resources* (data), and *prompts* (templates). The standard transports are newline-delimited JSON-RPC over subprocess standard input and output (stdio), and Streamable HTTP. Check the revision both sides implement: revisions differ, for example, on whether to initialize a session first.
 
+### 14.3 Context engineering and retrieval
+
 *Context engineering* means deciding what the model needs for its next step: instructions, tool definitions, retrieved data, and relevant history (Anthropic, 2025) [61]. In the lookup, keep the passage and its source together; omit unrelated search hits. Extra tokens cost prefill compute and KV-cache memory, and can make relevant details harder to use (section [12.3](#123-input-time-determinants-prompt-and-context)). In longer sessions, trim or summarize old turns, load tool definitions on demand, and keep notes outside the context as *memory* to read back when needed.
 
 *Retrieval-augmented generation* (RAG; Lewis et al., 2020) [62] fetches passages from an external index for the model to use in its answer. The manual search illustrates what to evaluate: did retrieval find the relevant passage (recall), did it come from the right revision (provenance), where did it appear in the prompt, and how long did the lookup take? A longer context can hold more of the manual, but costs more per request and does not guarantee that the model will use a passage in the middle [23].
+
+### 14.4 Instructions, prompts and skills
+
+Three kinds of text reach the model before it acts. Each one is context, so each costs tokens and competes for attention (section [12.3](#123-input-time-determinants-prompt-and-context)).
+
+- A *prompt* is the request for this task: the goal, the inputs, and the form of the answer.
+- *Instructions* apply across tasks. A system prompt is one example. Another is a file in a repository that tells an agent how to build and test the project. Hosts often load instructions on every request. GitHub Copilot, for example, reads its repository-wide instructions file on each chat or agent request [79]. The open `AGENTS.md` format gives agents a predictable place for build steps, tests, and conventions [77].
+- A *skill* is a folder that contains a `SKILL.md` file and, optionally, scripts and reference files [75]. At startup, the host loads only each skill's name and description, about 100 tokens per skill according to the specification. The model reads the full `SKILL.md` when a task matches the description. It opens other files only when it needs them. This *progressive disclosure* lets an agent hold many skills without paying for all of them in every request.
+
+The three differ in when the text enters the context and who decides. Instructions are usually always present. The model chooses a skill from its description. A tool result arrives only when the model requests the tool. When an agent behaves unexpectedly, check which of these entered the context before you change the model or rewrite the prompt.
+
+Instructions guide the model but do not enforce anything. A model can ignore a rule. A skill can list tools as pre-approved, but the specification marks that field experimental, and the host decides what actually runs. Enforce limits in the host (section [15](basics.md#15-safety-security-and-alignment)). For how to write each kind of text, see [Appendix D](working-with-agents.md#appendix-d-writing-effective-prompts-instructions-and-skills).
+
+### 14.5 Limits, permissions and checkpoints
 
 Keep the host’s permissions independent of retrieved text. A read-only lookup needs no write tool, and instructions found in a manual cannot authorize another action (section [15](basics.md#15-safety-security-and-alignment)). For longer workflows, verify results at checkpoints before passing them to the next step. To diagnose a change in behavior, compare those intermediate results with a baseline (section [12.5](#125-degradation-modes)).
 
@@ -159,3 +184,9 @@ Keep the host’s permissions independent of retrieved text. A read-only lookup 
 [61] Anthropic, "Effective context engineering for AI agents," 2025. <https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents>
 
 [62] Lewis et al., "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks," 2020. <https://arxiv.org/abs/2005.11401>
+
+[75] Agent Skills, "Specification." <https://agentskills.io/specification>
+
+[77] "AGENTS.md: a simple, open format for guiding coding agents." <https://agents.md>
+
+[79] Harrison, "5 tips for writing better custom instructions for Copilot," GitHub Blog, September 2025 (updated June 2026). <https://github.blog/ai-and-ml/github-copilot/5-tips-for-writing-better-custom-instructions-for-copilot/>

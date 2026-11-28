@@ -13,6 +13,7 @@ nav:
   - Hardware and scaling: hardware-and-scaling.md
   - Models: models.md
   - Quality and agents: quality-and-agents.md
+  - Working with agents: working-with-agents.md
 validation:
   links:
     anchors: warn

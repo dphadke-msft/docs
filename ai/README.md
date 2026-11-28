@@ -2,8 +2,9 @@
 
 Start with [AI fundamentals](basics.md) to see how a model learns from tokens and generates an answer one token at a time.
 
-The other chapters answer three engineering questions:
+The other chapters answer four practical questions:
 
 - [Hardware and scaling](hardware-and-scaling.md): Is the accelerator waiting on arithmetic, memory, or the network?
 - [Open-weight and closed models](models.md): Should you host the model or use a provider's API?
 - [Model quality and agents](quality-and-agents.md): Did the wrong answer come from the model, the context, or a tool?
+- [Working with agents](working-with-agents.md): How do you write prompts, instructions, and skills that an agent follows?

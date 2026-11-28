@@ -4,7 +4,7 @@
 
 Follow a prompt from text to tokens to an answer, and see what the accelerator must compute, move, and store along the way.
 
-Related pages: [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Quality and agents](quality-and-agents.md).
+Related pages: [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Quality and agents](quality-and-agents.md), [Working with agents](working-with-agents.md).
 
 ## Contents
 
@@ -59,7 +59,7 @@ Training and inference stress a platform in different ways:
 
 Adding accelerators helps only if the rack can power and cool them and the interconnect can feed them. Answer quality is a separate engineering question: it depends on the training data, prompt format, numerical precision, and serving software as well as the model.
 
-**Learning path.** Start with the fundamentals, then follow the question you need to answer. Section numbers run across all four pages; gaps in a page's contents point to material on a companion page.
+**Learning path.** Start with the fundamentals, then follow the question you need to answer. Section numbers run across all of the pages; gaps in a page's contents point to material on a companion page.
 
 | Page | Read it when you want to… |
 |---|---|
@@ -67,6 +67,7 @@ Adding accelerators helps only if the rack can power and cool them and the inter
 | [Hardware and scaling](hardware-and-scaling.md) | Size a system, find its bottleneck, and estimate what it costs to serve a request (8–10 and 16). |
 | [Models](models.md) | Decide what to host yourself and what to buy as a service (11); use [Appendix C](models.md#appendix-c-evaluation-of-frontier-and-open-weight-models) to build a shortlist. |
 | [Quality and agents](quality-and-agents.md) | Diagnose a wrong answer, evaluate an application, or design a tool-using workflow (12 and 14). |
+| [Working with agents](working-with-agents.md) | Write prompts, instructions, and skills that an agent can follow, and test them ([Appendix D](working-with-agents.md#appendix-d-writing-effective-prompts-instructions-and-skills)). |
 
 Return to [platform and firmware implications](#17-implications-for-platform-and-firmware-engineering) and the [conclusion](#18-conclusion) to connect those decisions to the rack.
 

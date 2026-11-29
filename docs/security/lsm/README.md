@@ -4,17 +4,20 @@
 
 Learn how the Linux Security Module (LSM) framework works, which modules the kernel includes, and how to choose among them.
 
-Related pages: [SELinux](selinux.md), [AppArmor](apparmor.md), [Other modules](other-modules.md), [LSMs in practice](practice.md), [Operating system security and isolation](../os-and-isolation.md).
+**Read first:** [Operating system security and isolation](../os-and-isolation.md) for Unix permissions, capabilities, namespaces, and seccomp. This page is the entry point for LSMs.
 
 <details markdown="1">
 <summary>Contents</summary>
 
 - [1. What an LSM is](#1-what-an-lsm-is)
 - [2. Stacking and ordering](#2-stacking-and-ordering)
+    - [2.1 Choose the list at boot](#21-choose-the-list-at-boot)
+    - [2.2 Security blobs](#22-security-blobs)
 - [3. The modules in the kernel](#3-the-modules-in-the-kernel)
 - [4. How denials are logged](#4-how-denials-are-logged)
 - [5. Choose a module](#5-choose-a-module)
 - [6. What LSMs do not do](#6-what-lsms-do-not-do)
+- [Read next](#read-next)
 - [References](#references)
 
 </details>
@@ -22,6 +25,8 @@ Related pages: [SELinux](selinux.md), [AppArmor](apparmor.md), [Other modules](o
 ## 1. What an LSM is
 
 The LSM framework is infrastructure. It supplies hooks and a place to keep security attributes. It does not supply a policy. Each module supplies the policy [[301]](#ref-301).
+
+A *hook* is a point in the kernel where it calls an LSM. *Discretionary access control* (DAC) includes Unix ownership and permissions that an owner can change. *Mandatory access control* (MAC) adds policy that the owner cannot override just by changing those permissions. An LSM may implement MAC or another security control.
 
 The kernel calls a hook at a security-relevant point, such as opening a file, creating a socket, or sending a signal. Each active module answers allow or deny. The kernel lists the hooks in `lsm_hook_defs.h` [[305]](#ref-305) and documents them in `security/security.c` [[306]](#ref-306).
 
@@ -43,9 +48,9 @@ The kernel documentation page on the framework warns that some of its API descri
 You can run more than one module at a time, within limits.
 
 - **Exclusive modules.** SELinux, AppArmor, and Smack each declare themselves exclusive. When one of them is selected, initialization skips a later exclusive module [[304]](#ref-304). At most one of the three is active. See the declarations in [[364]](#ref-364) [[365]](#ref-365) [[366]](#ref-366).
-- **TOMOYO.** It is a legacy major module but not exclusive, so it can stack with one of the three above [[304]](#ref-304).
+- **TOMOYO.** It is a legacy major module but not exclusive. It can stack with one of the three above when selected in the ordered LSM list. The legacy `security=tomoyo` selector instead excludes other legacy major modules unless `lsm=` overrides it [[304]](#ref-304) [[403]](#ref-403).
 - **Capability.** The capability module registers first among the regular modules [[307]](#ref-307). When early Lockdown is configured, it initializes before capability [[304]](#ref-304).
-- **Integrity modules.** IMA and EVM register last in the order [[347]](#ref-347) [[367]](#ref-367).
+- **Integrity modules.** The Integrity Measurement Architecture (IMA) and the Extended Verification Module (EVM) register last in the order [[347]](#ref-347) [[367]](#ref-367).
 - **Everything else.** Modules such as Yama, Landlock, and BPF LSM follow the configured list order [[304]](#ref-304).
 
 Some documentation still describes a simpler "one major module" rule. The current code applies the rule per module, so read it when it matters.
@@ -73,7 +78,7 @@ A module keeps its state for an object in a *security blob* that hangs off the o
 | TOMOYO | Name-based mandatory access control [[341]](#ref-341) | [Other modules](other-modules.md) |
 | Yama | Extra system-wide protections, such as `ptrace` restrictions [[342]](#ref-342) | [Other modules](other-modules.md) |
 | LoadPin | Pins kernel-loaded files, such as modules and firmware, to one filesystem [[343]](#ref-343) | [Other modules](other-modules.md) |
-| SafeSetID | Restricts UID and GID transitions with allowlists [[344]](#ref-344) | [Other modules](other-modules.md) |
+| SafeSetID | Allowlists for UID and GID transitions; older implementations did not restrict supplementary groups [[344]](#ref-344) [[400]](#ref-400) | [Other modules](other-modules.md#4-hardening-modules) |
 | Lockdown | Integrity and confidentiality modes that restrict kernel access from user space [[345]](#ref-345) | [Other modules](other-modules.md) |
 | Landlock | A process restricts itself and its descendants, without privilege [[337]](#ref-337) | [Other modules](other-modules.md) |
 | BPF LSM | eBPF programs attach to LSM hooks for dynamic policy and audit [[338]](#ref-338) | [Other modules](other-modules.md) |
@@ -84,7 +89,7 @@ A module keeps its state for an object in a *security blob* that hangs off the o
 
 Logging depends on the module and its configuration. There is no single format.
 
-- SELinux writes AVC records through the audit subsystem. A record shows the source and target contexts, the object class, the requested permissions, and whether the domain was permissive [[317]](#ref-317).
+- SELinux writes Access Vector Cache (AVC) records through the audit subsystem. A record shows the source and target contexts, the object class, the requested permissions, and whether the domain was permissive [[317]](#ref-317).
 - Landlock logs denials when audit is enabled, and it has controls to suppress them [[337]](#ref-337).
 - IPE writes its own access record [[346]](#ref-346).
 
@@ -111,6 +116,10 @@ SELinux uses labels, which the policy attaches to inode-associated resources. Ap
 - **They are only as good as their policy.** An unconfined process or a permissive domain is not protected.
 - **They add no confidentiality for data in use.** See [Enclaves and attestation](../enclaves-and-attestation.md) for that.
 - **They do not replace the other controls.** Combine them with the mechanisms in [Operating system security and isolation](../os-and-isolation.md).
+
+## Read next
+
+Choose [SELinux](selinux.md) for label-based policy, [AppArmor](apparmor.md) for per-program profiles, or [Other modules](other-modules.md) for smaller controls. For deployment and logging, go to [LSMs in practice](practice.md).
 
 ## References
 
@@ -169,3 +178,7 @@ SELinux uses labels, which the policy attaches to inode-associated resources. Ap
 <a id="ref-366"></a>[366] Linux kernel source, "security/smack/smack_lsm.c" (LSM registration flags). <https://github.com/torvalds/linux/blob/master/security/smack/smack_lsm.c>
 
 <a id="ref-367"></a>[367] Linux kernel source, "security/integrity/evm/evm_main.c." <https://github.com/torvalds/linux/blob/master/security/integrity/evm/evm_main.c>
+
+<a id="ref-400"></a>[400] Linux kernel commit adding SafeSetID `setgroups()` policy handling. <https://github.com/torvalds/linux/commit/3e3374d382ff>
+
+<a id="ref-403"></a>[403] Linux kernel source, TOMOYO registration as legacy major, without the exclusive flag. <https://github.com/torvalds/linux/blob/master/security/tomoyo/tomoyo.c>

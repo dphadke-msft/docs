@@ -4,7 +4,7 @@
 
 Learn how AppArmor profiles confine programs, how to build and roll out a profile, and how containers and user namespaces use it.
 
-Related pages: [Linux Security Modules](README.md), [SELinux](selinux.md), [Other modules](other-modules.md), [LSMs in practice](practice.md), [Operating system security and isolation](../os-and-isolation.md).
+**Read first:** [Linux Security Modules](README.md) for what an LSM can restrict and how to check that AppArmor is active.
 
 <details markdown="1">
 <summary>Contents</summary>
@@ -13,17 +13,20 @@ Related pages: [Linux Security Modules](README.md), [SELinux](selinux.md), [Othe
 - [2. Modes](#2-modes)
 - [3. Tools and defaults](#3-tools-and-defaults)
 - [4. Build a profile](#4-build-a-profile)
+    - [4.1 Worked example: allow one file](#41-worked-example-allow-one-file)
 - [5. Containers](#5-containers)
+    - [5.1 Kubernetes defaults and node support](#51-kubernetes-defaults-and-node-support)
 - [6. User namespaces on Ubuntu](#6-user-namespaces-on-ubuntu)
 - [7. Security record](#7-security-record)
 - [8. Checklist](#8-checklist)
+- [Read next](#read-next)
 - [References](#references)
 
 </details>
 
 ## 1. The model
 
-AppArmor confines tasks. User space loads a *profile* into the kernel, and the profile lists what a program may do. A task that has no profile runs *unconfined* [[329]](#ref-329).
+AppArmor confines tasks. User space loads a *profile*, a named set of rules, into the kernel. A task with no attached application profile normally runs under the system's unconfined behavior; this is not the same as attaching a named profile in `unconfined` mode [[329]](#ref-329) [[401]](#ref-401).
 
 A profile can attach to an executable by its path [[330]](#ref-330). AppArmor therefore thinks in terms of paths, while SELinux thinks in terms of labels [[352]](#ref-352). A profile for `/usr/sbin/example` names the paths that the program may read, write, or execute, and the capabilities that it may use.
 
@@ -34,9 +37,11 @@ A profile can attach to an executable by its path [[330]](#ref-330). AppArmor th
 | `enforce` | The kernel applies the profile and denies what it does not allow |
 | `complain` | The kernel logs what the profile would deny |
 | `kill` | The kernel enforces, and it also signals the task that violates the profile |
-| `unconfined` | No profile applies to the task. Other policy, such as Ubuntu's default user-namespace rule in section 6, can still apply |
+| `unconfined` | An attached profile makes its task behave as though unconfined, subject to the kernel and any applicable policy |
 
-The modes come from the `apparmor.d` manual [[330]](#ref-330). Complain mode still enforces explicit `deny` rules [[331]](#ref-331). Do not read it as "nothing is blocked".
+The modes come from the `apparmor.d` manual [[330]](#ref-330) [[401]](#ref-401). Complain mode still enforces explicit `deny` rules [[331]](#ref-331).
+
+Use the `unconfined` mode for debugging, not as a production confinement profile. The manual notes that newer kernels that no longer support true unconfined mode emulate it with a special profile compiled with the `default_allow` flag [[401]](#ref-401). An attached profile is still distinct from having no dedicated profile: on Ubuntu, an application profile can opt into user namespaces while an application without one remains subject to Ubuntu's default restrictions [[335]](#ref-335).
 
 ## 3. Tools and defaults
 
@@ -48,6 +53,7 @@ The common tools [[332]](#ref-332):
 | `aa-status` | Report which profiles and processes are loaded |
 | `aa-genprof` | Generate a profile by watching the program |
 | `aa-logprof` | Review the logs and update a profile |
+| `aa-complain`, `aa-enforce` | Switch an existing profile to complain or enforce mode |
 
 Debian has enabled AppArmor by default since Debian 10 [[331]](#ref-331). Ubuntu Server installs it and loads it by default [[332]](#ref-332).
 
@@ -61,11 +67,44 @@ Debian has enabled AppArmor by default since Debian 10 [[331]](#ref-331). Ubuntu
 
 This workflow applies the tools in section 3. The steps are guidance. The distribution documentation describes the tools but not a fixed procedure [[332]](#ref-332).
 
+### 4.1 Worked example: allow one file
+
+On a test host with AppArmor active and the standard `abstractions/base` installed, create two ordinary user-readable test files, `/srv/lsm-demo/allowed.txt` and `/srv/lsm-demo/blocked.txt`. Save this named profile as `/etc/apparmor.d/lsm-demo`. It has no executable attachment, so it does not change ordinary runs of `cat` [[401]](#ref-401):
+
+```text
+profile lsm-demo flags=(enforce) {
+    #include <abstractions/base>
+    /usr/bin/cat ix,
+    /srv/lsm-demo/allowed.txt r,
+}
+```
+
+Load the profile and run the two reads under it. The `ix` rule executes `cat` without leaving the selected profile [[401]](#ref-401) [[402]](#ref-402) [[420]](#ref-420).
+
+```sh
+sudo apparmor_parser -r /etc/apparmor.d/lsm-demo
+aa-exec -p lsm-demo -- /usr/bin/cat /srv/lsm-demo/allowed.txt
+aa-exec -p lsm-demo -- /usr/bin/cat /srv/lsm-demo/blocked.txt
+```
+
+The first read succeeds; the second gets permission denied. Check the audit or kernel log for `apparmor="DENIED"` with `profile="lsm-demo"` and the blocked path [[332]](#ref-332). This is a file-rule demonstration, not a production profile.
+
 ## 5. Containers
 
 Docker Engine generates and loads a profile named `docker-default` and normally applies it to containers. A privileged container that has no explicit profile uses `unconfined` [[333]](#ref-333). The Docker page covers Docker Engine. It does not establish the same default for every container runtime.
 
-In Kubernetes, the `appArmorProfile` field in the pod or container security context takes `RuntimeDefault`, `Localhost`, or `Unconfined`. It is stable since v1.31. Before v1.30, you configured AppArmor with annotations [[349]](#ref-349). The node must have AppArmor enabled and the profile loaded. An explicit `RuntimeDefault` makes the node reject the pod if the node lacks AppArmor. If you omit the field, the pod can be admitted without confinement [[350]](#ref-350).
+### 5.1 Kubernetes defaults and node support
+
+The `appArmorProfile` security-context field is stable since v1.31. Before v1.30, AppArmor was configured with annotations. A container-level setting overrides the pod-level setting [[349]](#ref-349).
+
+| **Setting** | **What the node does** |
+|----|----|
+| Explicit `RuntimeDefault` | Uses the container runtime's default profile. The kubelet rejects the pod if AppArmor is not enabled on that node |
+| Field omitted at both levels | Applies the runtime default only on a node with AppArmor enabled. A node without it can admit the pod without AppArmor confinement |
+| `Localhost` | Uses the profile named by `localhostProfile`. Load it on every node where the pod can run; otherwise the container cannot start there |
+| `Unconfined` | Requests no AppArmor confinement for the container, not a named profile in AppArmor's `unconfined` mode |
+
+These are node and runtime behaviors, not a guarantee that API admission or scheduling checked the node's configuration. Use an explicit profile where required and verify AppArmor support on eligible nodes [[349]](#ref-349) [[350]](#ref-350).
 
 ## 6. User namespaces on Ubuntu
 
@@ -88,9 +127,13 @@ The lesson matches [Linux Security Modules](README.md#6-what-lsms-do-not-do). An
 - [ ] Profiles come from tested runs, and you reviewed each generated rule.
 - [ ] `aa-status` shows no expected service as unconfined.
 - [ ] Containers use a runtime default or a named profile, and no pod omits the field where confinement is required.
-- [ ] Privileged containers are justified, because they run unconfined without an explicit profile.
+- [ ] Privileged containers are justified; Docker's default profile does not confine them.
 - [ ] The kernel receives security updates, including AppArmor fixes.
 - [ ] Denials leave the device. See [LSMs in practice](practice.md).
+
+## Read next
+
+See [LSMs in practice](practice.md) for rollout and audit collection, or [SELinux](selinux.md) to compare file labels with AppArmor paths.
 
 ## References
 
@@ -115,3 +158,9 @@ The lesson matches [Linux Security Modules](README.md#6-what-lsms-do-not-do). An
 <a id="ref-350"></a>[350] Kubernetes documentation, "Configure a Security Context for a Pod or Container." <https://kubernetes.io/docs/tasks/configure-pod-container/security-context/>
 
 <a id="ref-352"></a>[352] Kubernetes documentation, "Linux kernel security constraints for Pods and containers." <https://kubernetes.io/docs/concepts/security/linux-kernel-security-constraints/>
+
+<a id="ref-401"></a>[401] AppArmor project, `apparmor.d(5)` source (profile modes, attachments, and file rules). <https://gitlab.com/apparmor/apparmor/-/blob/master/parser/apparmor.d.pod>
+
+<a id="ref-402"></a>[402] AppArmor project, `apparmor_parser(8)` source. <https://gitlab.com/apparmor/apparmor/-/blob/master/parser/apparmor_parser.pod>
+
+<a id="ref-420"></a>[420] AppArmor project, `aa-exec(1)` source. <https://gitlab.com/apparmor/apparmor/-/blob/master/binutils/aa-exec.pod>

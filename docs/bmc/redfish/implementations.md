@@ -2,7 +2,7 @@
 
 Living document.
 
-Related pages: [Redfish protocol and data model](README.md) · [DMTF Specifications](../DMTF-Specifications.md#redfish) · [SPDM](../SPDM-Framework.md) · [PLDM](../PLDM-Framework.md).
+Read first: [Redfish protocol and data model](README.md). Related: [DMTF Specifications](../DMTF-Specifications.md#redfish) · [Logging and dump framework](../Logging-and-Dump-Framework.md).
 
 ## Contents
 
@@ -10,7 +10,6 @@ Related pages: [Redfish protocol and data model](README.md) · [DMTF Specificati
 - [bmcweb request architecture](#bmcweb-request-architecture)
 - [Mapping local state to resources](#mapping-local-state-to-resources)
 - [Authorization and request validation](#authorization-and-request-validation)
-- [Sessions, tasks, and events](#sessions-tasks-and-events)
 - [Process and threading model](#process-and-threading-model)
 - [HTTP stack](#http-stack)
 - [TLS and OpenSSL](#tls-and-openssl)
@@ -18,6 +17,7 @@ Related pages: [Redfish protocol and data model](README.md) · [DMTF Specificati
 - [Session lifecycle](#session-lifecycle)
 - [D-Bus data flow](#d-bus-data-flow)
 - [Integration with OpenBMC components](#integration-with-openbmc-components)
+- [Update, logs, telemetry, and tasks](#update-logs-telemetry-and-tasks)
 - [Event service path](#event-service-path)
 - [Aggregation and queries](#aggregation-and-queries)
 - [Upstream changes in flight](#upstream-changes-in-flight)
@@ -28,6 +28,8 @@ Related pages: [Redfish protocol and data model](README.md) · [DMTF Specificati
 ## Overview
 
 This page describes how Redfish is implemented in OpenBMC, focusing on `bmcweb`. It is an architecture guide, not a complete feature inventory, conformance claim, security audit, or hardware qualification. The Redfish protocol and resource model are described on the [Redfish protocol page](README.md).
+
+D-Bus is the message bus that connects OpenBMC daemons. The [ObjectMapper](https://github.com/openbmc/docs/blob/master/architecture/object-mapper.md) locates the services that expose a D-Bus object or interface. bmcweb uses that information to reach the provider that owns the state or operation.
 
 | Component | Responsibility |
 |:--|:--|
@@ -67,15 +69,9 @@ The route layer associates endpoints and methods with Redfish privileges. Authen
 
 Handlers must validate required parameters, types, enum values, and resource state before making changes. Failure responses use Redfish status and message conventions. Operations that modify system state should have explicit privilege requirements and should return a task or result that accurately reflects completion.
 
-## Sessions, tasks, and events
-
-`bmcweb` implements the Redfish SessionService interface and associated session lifecycle. Session tokens and user privileges are part of the management security boundary; persistence, timeout, and deployment settings affect the effective behavior.
-
-Long-running actions can use the Redfish task model. A task records progress and outcome separately from the request that initiated it. Event subscription routes create and manage subscriptions; event providers then deliver notifications through the configured callback mechanism. Route support, event sources, filters, and retry behavior depend on the particular implementation and build.
-
 ## Process and threading model
 
-`bmcweb` is a single process with one `boost::asio::io_context`, an `sdbusplus::asio::connection`, and systemd socket activation. Most HTTP, TLS, D-Bus, and timer work runs asynchronously on that loop, and handlers should avoid blocking where practical. The upstream `DEVELOPING.md` states the design targets (as of upstream commit `881d756`, 2026-11-25): binary and static files under about 1 MB, memory under about 10 MB, startup under about 1 s on an AST2500, LTO enabled, and no continuous resource use as a goal (for example, sensor values are read on request rather than cached). The stated priority order is readable, secure, performant.
+`bmcweb` runs in one process. systemd opens the listening sockets, and a Boost.Asio event loop (`boost::asio::io_context`) dispatches HTTP, TLS, D-Bus, and timer work. Handlers should avoid blocking the loop. The upstream [development guide](https://github.com/openbmc/bmcweb/blob/881d756/DEVELOPING.md) explains the goals for startup time, memory, and binary size on an ASPEED AST2500 BMC.
 
 ## HTTP stack
 
@@ -84,11 +80,11 @@ Long-running actions can use the Redfish task model. A task records progress and
 | Transport | Boost.Beast over Asio; optional HTTP/2 via nghttp2 (`http2` option); optional zstd body compression (`http-zstd`) |
 | Routing | `http/routing` compile-time rule trie in `app.hpp`; each rule carries a method set and required Redfish privileges |
 | Limits (HTTP/1 connection path) | Body limit `1 MiB x http-body-limit`; 4096-byte body limit for logged-out POST; 8192-byte header limit; 15 s request timeout; 15 min keep-alive idle |
-| Streaming | WebSocket and server-sent-event connections for KVM, virtual media, serial console, and event streams |
+| Streaming | WebSockets for remote console and virtual media; server-sent events (SSE) for Redfish event streams |
 
 ## TLS and OpenSSL
 
-TLS is provided by OpenSSL through Asio. `ssl_key_handler` builds the server context (SSLv2/v3 and TLS 1.0/1.1 disabled, renegotiation disabled, single-use DH, elliptic-curve group configuration, a cipher policy selectable with `tls-profile`) and generates a self-signed EC certificate when none is present; `ossl_wrappers` and `ossl_random` hold RAII wrappers and RNG access, with `#if` branches for OpenSSL 1.x and 3.x. Optional mutual TLS (`mutual-tls-auth`) maps the client certificate to a user. Verify exact ciphers and options against the image's bmcweb version.
+bmcweb uses OpenSSL through Asio. The [build requires OpenSSL 3.0 or later](https://github.com/openbmc/bmcweb/blob/881d756/meson.build), with conditional code for APIs available in OpenSSL 4.1 and later. The TLS context disables legacy protocol versions and renegotiation. It configures cipher and group preferences and generates a self-signed elliptic-curve certificate if none exists. Mutual TLS can map a verified client certificate to a user. Verify the policy against the image's bmcweb version.
 
 At upstream commit `881d756`, `tls-profile` follows the Mozilla v5.7 guidelines and applies to both the server and outbound client contexts:
 
@@ -115,6 +111,8 @@ Mutual TLS details (`http/mutual_tls.cpp`):
 
 ## Authentication paths
 
+Basic authentication uses Pluggable Authentication Modules (PAM). Browser sessions use a cookie and a cross-site request forgery (CSRF) token. Certificate mapping can use the subject common name or a User Principal Name (UPN) from the subject alternative name (SAN).
+
 | Method | Option | Notes |
 |:--|:--|:--|
 | Basic | `basic-auth` | PAM check on every request; costly, so prefer sessions for bulk use |
@@ -130,7 +128,7 @@ In `include/authentication.hpp`, methods are tried in this order: client certifi
 |:--|:--|
 | CSRF | Applies to cookie authentication only. Every non-GET request must carry `X-XSRF-TOKEN` equal to the session's CSRF token, compared in constant time. The check is conditional on the build option (`insecure-disable-csrf` turns it off). Login sets `XSRF-TOKEN` and `BMCWEB-SESSION` cookies with `Path=/; SameSite=Strict; Secure`, and the session cookie also has `HttpOnly`. |
 | No-login routes (`isOnAllowlist`) | GET `/redfish`, `/redfish/v1`, `/redfish/v1/odata`, `/redfish/v1/$metadata`, and static web UI routes. POST `/redfish/v1/SessionService/Sessions`, `.../Sessions/Members`, and `/login`. Unauthenticated POST bodies are limited to 4096 bytes. |
-| PAM | Service name `webserver`. The OpenBMC PAM stack accepts local users in the `redfish` group. |
+| PAM | The [`webserver` service](https://github.com/openbmc/bmcweb/blob/881d756/config/pam-webserver) uses `common-auth` and checks local users for `redfish` group membership. The group check is skipped for non-local directory users; the authentication stack still applies. |
 | Roles | User roles `priv-admin`, `priv-operator`, and `priv-user` map to Redfish Administrator, Operator, and ReadOnly. Membership of the `hostconsole` group adds the host-console privilege. |
 
 ## Session lifecycle
@@ -183,17 +181,25 @@ Most requests take the D-Bus path. A few features bypass the bus: PAM authentica
 |:--|:--|
 | Inventory, chassis, boards | entity-manager, inventory manager |
 | Sensors, thresholds | dbus-sensors, phosphor-hwmon, PLDM |
-| Fan and thermal | phosphor-pid-control |
+| Fan and thermal | Sensor daemons publish readings. Entity Manager publishes PID configuration consumed by phosphor-pid-control. |
 | Power and host state | x86-power-control or phosphor-state-manager |
-| Event and system logs | phosphor-logging, sel-logger |
+| Event and system logs | phosphor-logging, phosphor-sel-logger |
 | Dumps | phosphor-debug-collector |
-| Firmware inventory and update | phosphor-software-manager |
-| Accounts and sessions | phosphor-user-manager, PAM |
+| Firmware inventory and update | phosphor-bmc-code-mgmt |
+| Accounts | phosphor-user-manager, PAM. bmcweb maintains its own Redfish sessions. |
 | Network | systemd-networkd, phosphor-networkd |
-| PLDM devices, RDE | pldm daemon |
 | Time, host name, certificates | timedated, phosphor-certificate-manager, phosphor-networkd (host name) |
 
 Providers vary by image; this table shows the common upstream pattern, not a guarantee.
+
+## Update, logs, telemetry, and tasks
+
+| Area | How the request reaches the backend |
+|:--|:--|
+| [UpdateService](https://github.com/openbmc/bmcweb/blob/881d756/redfish-core/lib/update_service.hpp) | Discover the image upload URI and supported targets. On the D-Bus update path, bmcweb hands accepted images to the software update service and reports progress through a task. Upload acceptance does not mean activation succeeded. |
+| [LogService](https://github.com/openbmc/bmcweb/blob/881d756/redfish-core/lib/log_services.hpp) | Discover log services from the System or Manager resource, then follow `Entries`. The backend depends on the log and build. See [Logging and dump](../Logging-and-Dump-Framework.md) for collection and diagnostic paths. |
+| [TelemetryService](https://github.com/openbmc/bmcweb/blob/881d756/redfish-core/lib/telemetry_service.hpp) | Follow links to metric report definitions and metric reports. A definition controls what is collected; a report contains the resulting readings. Check that the image has the required telemetry provider. |
+| [TaskService](https://github.com/openbmc/bmcweb/blob/881d756/redfish-core/lib/task.hpp) | For requests accepted asynchronously, follow the returned monitor. Task state and messages describe the outcome; a successful monitor response is not a substitute for checking the resulting resource. |
 
 ## Event service path
 
@@ -224,7 +230,9 @@ Upstream EventService behavior at `881d756`:
 
 ## Aggregation and queries
 
-Redfish aggregation (`redfish-aggregation`, off by default) lets one BMC front a satellite BMC configured through an entity-manager `SatelliteController` object, forwarding prefixed requests over HTTP without authentication, so that path suits only a trusted private link. Upstream also supports aggregation sources that are created through Redfish, with HTTP or HTTPS and optional Basic credentials. Query parameters (`$expand`, `$select`, `$top`, `$skip`, `$filter`, `only`) are parsed in `query_param.hpp`; `$expand` multiplies D-Bus calls per level, so cost grows with depth and collection size on a small BMC.
+Aggregation lets one BMC serve resources from a satellite controller. It is off by default. Check the transport and authentication policy for each source before enabling it.
+
+The [query parser](https://github.com/openbmc/bmcweb/blob/881d756/redfish-core/include/utils/query_param.hpp) handles `$select`, `$top`, `$skip`, and `only`. At this snapshot, ordinary `$expand` and `$filter` are gated by `insecure-enable-redfish-query`. Expansion can trigger additional backend requests as the result grows. See [protocol queries](README.md#conditional-requests-and-queries) for the client view.
 
 ## Upstream changes in flight
 
@@ -239,7 +247,10 @@ Upstream bmcweb has build-time options, and downstream products can add or disab
 - A vendor-specific route or OEM extension is not automatically part of upstream OpenBMC.
 - A successful request on one platform does not qualify every product image or hardware configuration.
 
-Upstream `meson.options` inventory at `881d756` (all 56 active options, in file order). Many feature options generate `BMCWEB_*` compile-time constants, so a disabled feature's routes are not compiled in or not registered. Other options configure build or systemd artifacts.
+<details markdown="1">
+<summary>Upstream Meson options at 881d756 (56 entries)</summary>
+
+Many feature flags generate `BMCWEB_*` compile-time constants. Other options configure build or systemd artifacts. This is a source snapshot, not an inventory of any shipped image.
 
 | Option | Type | Default | Explanation |
 |:--|:--|:--|:--|
@@ -249,7 +260,7 @@ Upstream `meson.options` inventory at `881d756` (all 56 active options, in file 
 | `vm-websocket` | feature | enabled | Virtual Media WebSocket at `/vm/0/0`. The `/nbd/<id>` proxy belongs to the disabled `vm-nbdproxy` option. |
 | `rest` | feature | disabled | Legacy phosphor REST D-Bus API, where URL paths map directly to D-Bus object paths. |
 | `redfish` | feature | enabled | Redfish service under `/redfish/v1/`. |
-| `host-serial-socket` | feature | enabled | Host serial console WebSocket at `/console0`. |
+| `host-serial-socket` | feature | enabled | Host serial console WebSockets at `/console/<id>/`; `/console0/` is the legacy default-console route. |
 | `static-hosting` | feature | enabled | Serves static web UI files from `/usr/share/www`. |
 | `redfish-bmc-journal` | feature | enabled | BMC journal log service at `/redfish/v1/Managers/bmc/LogServices/Journal`. |
 | `redfish-cpu-log` | feature | disabled | CPU crash dump log service at `Systems/system/LogServices/Crashdump`. |
@@ -297,10 +308,12 @@ Upstream `meson.options` inventory at `881d756` (all 56 active options, in file 
 | `insecure-disable-ssl` | feature | disabled | Disables TLS so sockets serve plain HTTP. Insecure. |
 | `insecure-disable-auth` | feature | disabled | Disables authentication and authorization on all ports. Insecure. |
 | `insecure-ignore-content-type` | feature | disabled | Parses request bodies as JSON even without a JSON `Content-Type` header. Insecure. |
-| `insecure-push-style-notification` | feature | disabled | Allows plain-HTTP destinations for push-style event delivery. Insecure. |
+| `insecure-push-style-notification` | feature | disabled | Defaults a scheme-less Redfish event destination on port 80 to HTTP. Explicit schemes are handled separately. |
 | `insecure-enable-redfish-query` | feature | disabled | Enables the `$expand` and `$filter` query parameters. Experimental. |
 
 `vm-nbdproxy` remains in the file but is commented out and therefore not an available option.
+
+</details>
 
 Consult the product image configuration for actual enablement.
 
@@ -323,7 +336,7 @@ DMTF's [Redfish Developer Essentials](https://redfish.dmtf.org/essentials) links
 ## References
 
 - [OpenBMC bmcweb](https://github.com/openbmc/bmcweb)
-- [bmcweb `meson.options`](https://github.com/openbmc/bmcweb/blob/master/meson.options)
+- [bmcweb `meson.options` at 881d756](https://github.com/openbmc/bmcweb/blob/881d756/meson.options)
 - [Redfish protocol and data model](README.md)
 - [DMTF Specifications](../DMTF-Specifications.md#redfish)
 - [DMTF Redfish Developer Essentials](https://redfish.dmtf.org/essentials)

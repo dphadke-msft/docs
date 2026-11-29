@@ -4,22 +4,38 @@
 
 Learn how to measure cryptographic performance, why CPU instructions and accelerators help, and when they do not.
 
+Read first: [Where cryptography runs](crypto-stacks.md#1-where-cryptography-runs) for the difference between a user-space provider and a kernel driver.
+
 Related pages: [Security foundations](foundations.md), [Applied cryptography](cryptography.md), [Cryptography libraries and the kernel crypto framework](crypto-stacks.md), [Secure protocols and PKI](protocols-and-pki.md), [Operating system security and isolation](os-and-isolation.md), [Enclaves and attestation](enclaves-and-attestation.md), [Platform and firmware security](platform-and-firmware.md).
 
 <details markdown="1">
 <summary>Contents</summary>
 
+- [Terms used on this page](#terms-used-on-this-page)
 - [1. What to measure](#1-what-to-measure)
 - [2. Benchmark tools](#2-benchmark-tools)
+    - [2.1 Runnable examples](#21-runnable-examples)
+    - [2.2 Signing and verification are different workloads](#22-signing-and-verification-are-different-workloads)
 - [3. Benchmark pitfalls](#3-benchmark-pitfalls)
 - [4. CPU instructions](#4-cpu-instructions)
+    - [4.1 Confirm the optimized path](#41-confirm-the-optimized-path)
 - [5. Match the algorithm to the hardware](#5-match-the-algorithm-to-the-hardware)
 - [6. Accelerators and offload](#6-accelerators-and-offload)
+    - [When offload loses](#when-offload-loses)
 - [7. Architectural levers](#7-architectural-levers)
 - [8. Checklist](#8-checklist)
+- [Next steps](#next-steps)
 - [References](#references)
 
 </details>
+
+## Terms used on this page
+
+- **Latency** is time per operation; **tail latency** describes slow requests, for example at the 99th percentile. **Throughput** is work completed per unit of time.
+- **Optimized CPU code** runs on the host CPU and may use special instructions. **Offload** moves work to a separate device or engine, often using **DMA** (direct memory access) to move data.
+- **AEAD** combines encryption and authentication, with optional associated data that is authenticated but not encrypted. A **KDF** derives keys; a password-based KDF deliberately makes password guessing costlier.
+- **GCM** (Galois/Counter Mode) is an AEAD mode used with AES. **GHASH** is GCM's polynomial hash over a binary finite field; it processes associated data and ciphertext as part of computing the authentication tag [[131]](#ref-131).
+- An OpenSSL [**provider**](crypto-stacks.md#31-providers-and-fetching) supplies cryptographic implementations for OpenSSL to select.
 
 ## 1. What to measure
 
@@ -44,17 +60,48 @@ Use the tools that ship with the stack you run. They exercise the same code that
 | **Tool** | **What it measures** |
 |----|----|
 | `openssl speed` | Algorithm performance in OpenSSL. Useful options include `-evp` to pick a cipher or digest, `-seconds` for the run length, `-bytes` for the buffer size, `-multi` for parallel processes, `-async_jobs` for asynchronous jobs, `-aead` for a TLS-like AEAD sequence, and `-mb` for multi-buffer operation [[139]](#ref-139) |
-| `cryptsetup benchmark` | Ciphers and key derivation functions, in memory. The manual says that the results cannot directly predict the speed of storage encryption [[140]](#ref-140) |
+| `cryptsetup benchmark` | Ciphers and key derivation functions, in memory. The block-cipher tests need AF_ALG; results do not directly predict storage encryption speed [[140]](#ref-140) |
 | `perf stat` | Runs a command and gathers performance-counter statistics, such as cycles and instructions [[141]](#ref-141) |
 
 Use the first two for a quick comparison of algorithms. Use `perf` to see what a real workload does with the CPU. Then test the real workload end to end.
+
+### 2.1 Runnable examples
+
+These commands use OpenSSL 3 or later, cryptsetup, and Linux `perf`. Run the commands for the tools available on your target. The OpenSSL examples are synthetic tests, not a TLS or storage benchmark [[139]](#ref-139) [[140]](#ref-140) [[141]](#ref-141).
+
+```sh
+openssl version -a
+openssl list -providers
+
+# Small and large buffers, pinned to the OpenSSL default provider.
+for bytes in 1024 16384; do
+    openssl speed -elapsed -seconds 3 -bytes "$bytes" -aead -evp aes-128-gcm \
+        -provider default -propquery 'provider=default'
+done
+
+# Signature benchmarks: read sign/s and verify/s separately.
+openssl speed -elapsed -seconds 3 rsa3072 ecdsap256 ed25519
+
+# In-memory AES-XTS with a 512-bit combined key (two 256-bit AES keys).
+cryptsetup benchmark --cipher aes-xts --key-size 512
+
+# Hardware counters, if exposed and permitted on the host.
+perf stat -e cycles,instructions -- \
+    openssl speed -elapsed -seconds 3 -bytes 16384 -aead -evp aes-128-gcm
+```
+
+The pinned run is a baseline. Repeat with production provider settings, operation sizes, and concurrency; add `-decrypt` for the EVP decrypt path. A cryptsetup cipher test can be unavailable if AF_ALG or the requested algorithm is missing or restricted. Do not infer the dm-crypt I/O path from that test; see [AF_ALG on newer kernels](crypto-stacks.md#24-user-space-access-with-af_alg).
+
+### 2.2 Signing and verification are different workloads
+
+For TLS authentication, measure the signer and verifier where they run. For firmware, measure boot-time verification on the target separately from release-system signing, and measure image hashing separately from signature verification. The OpenSSL signature benchmark reports each operation independently [[139]](#ref-139). Record the algorithm and key size, CPU, library version, and provider. A result from one host does not establish a ranking on another host, or even for the other operation on the same host.
 
 ## 3. Benchmark pitfalls
 
 - **Frequency scaling.** The CPU governor and the CPU's own frequency behavior change the result. An archived OpenSSL wiki example recommends changing the CPU governor before you benchmark [[205]](#ref-205). Cloudflare documented workload-dependent frequency effects on Intel processors [[143]](#ref-143).
 - **Message size.** A result for large buffers does not describe small TLS records. Cloudflare's record-size analysis shows why [[142]](#ref-142). Test the sizes that your traffic uses.
-- **In-memory results.** A benchmark that never touches the disk or the network shows the upper bound of the cipher. It does not show the speed of the whole path [[140]](#ref-140).
-- **Library configuration.** In OpenSSL 3, the provider and the property query decide which implementation runs. `openssl speed` has `-provider` and `-propquery` options for this purpose [[139]](#ref-139). Benchmark with the configuration that you ship.
+- **In-memory results.** A benchmark that never touches the disk or the network isolates the cipher under the test conditions. It does not show the speed of the whole path [[140]](#ref-140).
+- **Library configuration.** In OpenSSL 3 and later, provider loading and property queries affect which implementation runs. `openssl speed` has `-provider` and `-propquery` options for this purpose [[139]](#ref-139). Benchmark with the configuration that you ship.
 - **Unequal security.** Compare algorithms at the same security level. A faster result at a weaker key size is not a win. See [Applied cryptography](cryptography.md#53-key-sizes-and-security-strength).
 - **One thread versus many.** A single-thread result hides lock contention. Test with the real number of threads.
 
@@ -75,7 +122,16 @@ Intel's AES-NI article says the instructions can speed up AES by 3 to 10 times o
 
 Instructions also help with safety. A software AES that uses lookup tables has secret-dependent memory accesses, which can leak the key through cache timing. AES-NI replaces the table-lookup approach with AES-round instructions [[135]](#ref-135). It is not a blanket guarantee. Researchers showed a frequency-throttling side channel against an AES-NI implementation [[136]](#ref-136). See [Applied cryptography](cryptography.md#9-implementation-pitfalls).
 
-Your build must enable these paths. Check that your library and kernel configuration include the optimized code for your CPU. See [Cryptography libraries and the kernel crypto framework](crypto-stacks.md).
+### 4.1 Confirm the optimized path
+
+CPU feature flags tell you which instructions are available, not which ones ran. Confirm that the build includes the optimized implementation. Then profile the real workload or, for a quick check, sample the AES-GCM benchmark and look for the cryptographic hot path in the report. This needs `perf` access and enough symbol information to identify the routines [[135]](#ref-135) [[385]](#ref-385).
+
+```sh
+perf record -g -- openssl speed -elapsed -seconds 3 -bytes 16384 -aead -evp aes-128-gcm
+perf report --stdio
+```
+
+For kernel consumers, check the registered implementations in [`/proc/crypto`](crypto-stacks.md#23-what-proccrypto-tells-you), then profile the actual I/O or check device counters if the driver exposes them. A provider name or a registered driver alone does not distinguish an optimized CPU path, an accelerator, and a fallback.
 
 ## 5. Match the algorithm to the hardware
 
@@ -114,6 +170,8 @@ Offload is not automatically faster. A request must cross to the device and come
 
 Use the vendor's recommended OpenSSL integration. For QAT with OpenSSL 3, Intel recommends the provider (`qatprovider`), keeps the older engine as optional, and tells you to load OpenSSL's default provider as well, for algorithms that QAT does not implement [[151]](#ref-151).
 
+Do not use AF_ALG as a route to accelerator hardware on newer kernels: Linux 7.2 documents that AF_ALG no longer supports off-CPU accelerators or zero-copy. This restriction is for the user-space socket, not for in-kernel consumers or a vendor's user-space provider. Check the target kernel and its backports; see [AF_ALG](crypto-stacks.md#24-user-space-access-with-af_alg).
+
 ## 7. Architectural levers
 
 The cheapest cryptographic operation is the one you skip.
@@ -129,11 +187,16 @@ The cheapest cryptographic operation is the one you skip.
 - [ ] The metric matches the job: throughput, operations per second, latency, or tail latency.
 - [ ] The benchmark uses the production library, provider settings, buffer sizes, and thread count.
 - [ ] The CPU governor and frequency behavior are fixed or recorded.
-- [ ] The build uses the optimized code for the target CPU.
+- [ ] You've verified the optimized code path on the target, not just the available CPU flags or provider name.
+- [ ] Signing and verification are measured separately where each actually runs.
 - [ ] The cipher suite matches the hardware: AES-GCM with AES instructions, otherwise consider ChaCha20-Poly1305.
 - [ ] Offload is measured at your real request sizes, with batching and asynchronous calls where the device needs them.
 - [ ] A software fallback exists, and you tested it.
 - [ ] Sessions are resumed where the protocol allows it, and 0-RTT is limited to repeatable requests.
+
+## Next steps
+
+Pick one production operation and compare its microbenchmark with an end-to-end measurement at the same request size and concurrency. If the results disagree, use [Cryptography libraries and the kernel crypto framework](crypto-stacks.md) to trace which stack, implementation, and fallback the workload actually uses.
 
 ## References
 
@@ -218,3 +281,5 @@ The cheapest cryptographic operation is the one you skip.
 <a id="ref-361"></a>[361] Linux kernel source, "drivers/crypto/aspeed/aspeed-hace-hash.c." <https://github.com/torvalds/linux/blob/master/drivers/crypto/aspeed/aspeed-hace-hash.c>
 
 <a id="ref-362"></a>[362] Linux kernel source, "drivers/crypto/aspeed/aspeed-hace-crypto.c." <https://github.com/torvalds/linux/blob/master/drivers/crypto/aspeed/aspeed-hace-crypto.c>
+
+<a id="ref-385"></a>[385] Linux perf documentation, "perf-record(1)." <https://man7.org/linux/man-pages/man1/perf-record.1.html>

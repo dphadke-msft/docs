@@ -4,7 +4,7 @@
 
 Learn how to use Linux Security Modules for containers, services, and embedded images, how to roll out policy safely, and what commonly goes wrong.
 
-Related pages: [Linux Security Modules](README.md), [SELinux](selinux.md), [AppArmor](apparmor.md), [Other modules](other-modules.md), [Operating system security and isolation](../os-and-isolation.md).
+**Read first:** [Linux Security Modules](README.md) for the framework, then [SELinux](selinux.md) or [AppArmor](apparmor.md) for the policy model your platform uses.
 
 <details markdown="1">
 <summary>Contents</summary>
@@ -14,9 +14,12 @@ Related pages: [Linux Security Modules](README.md), [SELinux](selinux.md), [AppA
 - [3. systemd services](#3-systemd-services)
 - [4. Roll out policy](#4-roll-out-policy)
 - [5. Collect and ship denials](#5-collect-and-ship-denials)
+    - [5.1 Configure kernel and userspace audit](#51-configure-kernel-and-userspace-audit)
+    - [5.2 Verify collection and delivery](#52-verify-collection-and-delivery)
 - [6. Layer the controls](#6-layer-the-controls)
 - [7. Common failures](#7-common-failures)
 - [8. Checklist](#8-checklist)
+- [Read next](#read-next)
 - [References](#references)
 
 </details>
@@ -28,6 +31,8 @@ Use the module that your distribution or your product already supports. Switchin
 For Yocto-based images, the Yocto security manual suggests that you consider and tune a mandatory access control framework such as Smack or SELinux. It points to the `meta-selinux` and `meta-security` layers [[357]](#ref-357).
 
 OpenBMC's `phosphor-base.inc` includes `seccomp` and the generic `security` distro feature. Those settings alone do not show that a particular LSM is active in your image [[356]](#ref-356). Read `/sys/kernel/security/lsm` on a running image to see what is active [[300]](#ref-300).
+
+For an immutable SELinux root, [label the staging tree before packaging](selinux.md#81-label-a-read-only-image-before-deployment) rather than waiting for first boot.
 
 ## 2. Containers and Kubernetes
 
@@ -42,7 +47,7 @@ A container combines several controls. LSMs add one layer.
 
 Kubernetes Pod Security Standards state minimum settings. The Baseline level restricts SELinux types, forbids custom SELinux users and roles, and disallows explicitly unconfined AppArmor and seccomp profiles. The Restricted level also requires an explicit seccomp profile [[351]](#ref-351).
 
-Use the runtime default profile as the starting point. Replace it with a custom profile only when a workload needs something the default blocks, and test the custom profile as you would any policy.
+Use the runtime default profile as the starting point. In Kubernetes, set `appArmorProfile.type: RuntimeDefault` explicitly when AppArmor confinement is required: omission can run a pod without AppArmor on an unsupported node, while an explicit request is rejected there [[350]](#ref-350). See [Kubernetes defaults and node support](apparmor.md#51-kubernetes-defaults-and-node-support) for `Localhost` and node prerequisites.
 
 ## 3. systemd services
 
@@ -71,7 +76,29 @@ Keep policy in version control, and run the policy tests in your build. The sour
 
 ## 5. Collect and ship denials
 
-A denial that stays on a device that an attacker controls can be erased. Send audit records off the device. The Linux audit dispatcher has a remote plugin that sends events to an aggregation server [[355]](#ref-355). On Android, denial events go to `dmesg` and `logcat`, where AVC messages can be searched and analyzed [[327]](#ref-327).
+The kernel audit subsystem produces records; `auditd` receives them in userspace and can write them locally or pass them to a dispatcher plugin. A denial stored only on a compromised device can be erased. Send records to a protected collector; the Linux Audit remote plugin is one option [[355]](#ref-355) [[410]](#ref-410).
+
+### 5.1 Configure kernel and userspace audit
+
+Build the kernel with `CONFIG_AUDIT=y`, enable the platform's `auditd` service, and use the kernel boot argument `audit=1` when you need audit enabled before the daemon starts. With `audit=0`, userspace cannot enable auditing until the next boot. `audit_backlog_limit=` sets the kernel's boot-time queue limit; size it for expected bursts [[409]](#ref-409) [[416]](#ref-416).
+
+If logging locally, use a writable partition and set retention in `/etc/audit/auditd.conf`. For example, on a test image with a writable `/var/log/audit` [[410]](#ref-410):
+
+```ini
+write_logs = yes
+log_file = /var/log/audit/audit.log
+max_log_file = 16
+max_log_file_action = rotate
+num_logs = 5
+```
+
+Budget storage for rotation or a forwarding queue, configure low-space and full-disk behavior, and use an authenticated protected transport to the collector. Set the retention and failure behavior for the device's availability and audit requirements [[355]](#ref-355) [[410]](#ref-410).
+
+### 5.2 Verify collection and delivery
+
+From a test workload in enforcing mode, cause a known, harmless denial. Use `sudo auditctl -s` to check the daemon PID, backlog, and lost-record count. For SELinux Access Vector Cache (AVC) records, use `sudo ausearch -m AVC,USER_AVC -ts recent`; on Android, use `dmesg` and `logcat`. For AppArmor, look for `apparmor="DENIED"` in the audit or kernel log [[327]](#ref-327) [[332]](#ref-332) [[411]](#ref-411) [[412]](#ref-412).
+
+Confirm the same event arrived at the collector. Repeat after reboot, and monitor for dropped records and forwarding outages.
 
 Alert on a new denial from a service that was quiet. It is either a gap in policy or a sign that the program is doing something new.
 
@@ -85,7 +112,7 @@ ChromeOS guidance layers sandboxing controls. It describes seccomp plus Landlock
 
 ## 7. Common failures
 
-- **A confined service that runs unconfined.** A privileged Docker container without an explicit profile uses `unconfined` [[333]](#ref-333). A Kubernetes pod that omits the AppArmor field can be admitted without confinement [[350]](#ref-350).
+- **A service expected to be confined runs without AppArmor.** A privileged Docker container without an explicit profile uses `unconfined` [[333]](#ref-333). A Kubernetes pod that omits the AppArmor field can be admitted without AppArmor on a node where it is disabled [[350]](#ref-350).
 - **Separation turned off.** Podman's `label=disable` removes SELinux label separation for a container [[324]](#ref-324).
 - **Blind rule generation.** Installing `audit2allow` output without review can grant dangerous access [[327]](#ref-327).
 - **A permissive domain that ships.** Remove permissive status before release [[326]](#ref-326).
@@ -101,17 +128,23 @@ ChromeOS guidance layers sandboxing controls. It describes seccomp plus Landlock
 - [ ] Denials leave the device, and someone watches for new ones.
 - [ ] The kernel is patched on a schedule.
 
+## Read next
+
+Try the [SELinux relabel example](selinux.md#61-worked-example-content-outside-the-default-web-root) or the [AppArmor profile example](apparmor.md#41-worked-example-allow-one-file) on a test host, then verify the denial arrives at your collector.
+
 ## References
 
 <a id="ref-300"></a>[300] Linux kernel documentation, "Linux Security Module Usage." <https://docs.kernel.org/admin-guide/LSM/index.html>
 
-<a id="ref-324"></a>[324] Podman documentation, "--security-opt." <https://docs.podman.io/en/v4.4/_sources/markdown/options/security-opt.md.txt>
+<a id="ref-324"></a>[324] Podman project, `--security-opt` documentation. <https://github.com/containers/podman/blob/main/docs/source/markdown/options/security-opt.md>
 
 <a id="ref-326"></a>[326] Android Open Source Project, "Customize SELinux." <https://source.android.com/docs/security/features/selinux/customize>
 
 <a id="ref-327"></a>[327] Android Open Source Project, "Validate SELinux." <https://source.android.com/docs/security/features/selinux/validate>
 
 <a id="ref-331"></a>[331] Debian Wiki, "AppArmor: how to use." <https://wiki.debian.org/AppArmor/HowToUse>
+
+<a id="ref-332"></a>[332] Ubuntu Server documentation, "AppArmor." <https://documentation.ubuntu.com/server/how-to/security/apparmor/>
 
 <a id="ref-333"></a>[333] Docker documentation, "AppArmor security profiles for Docker." <https://docs.docker.com/engine/security/apparmor/>
 
@@ -132,3 +165,13 @@ ChromeOS guidance layers sandboxing controls. It describes seccomp plus Landlock
 <a id="ref-356"></a>[356] OpenBMC, "phosphor-base.inc" (meta-phosphor distro features). <https://github.com/openbmc/openbmc/blob/master/meta-phosphor/conf/distro/include/phosphor-base.inc>
 
 <a id="ref-357"></a>[357] Yocto Project, "Making Images More Secure." <https://docs.yoctoproject.org/dev/security-manual/securing-images.html>
+
+<a id="ref-409"></a>[409] Linux kernel documentation, kernel parameters `audit=` and `audit_backlog_limit=`. <https://docs.kernel.org/admin-guide/kernel-parameters.html>
+
+<a id="ref-410"></a>[410] Linux Audit project, `auditd.conf(5)` source. <https://github.com/linux-audit/audit-userspace/blob/master/docs/auditd.conf.5>
+
+<a id="ref-411"></a>[411] Linux Audit project, `auditctl(8)` source. <https://github.com/linux-audit/audit-userspace/blob/master/docs/auditctl.8>
+
+<a id="ref-412"></a>[412] Linux Audit project, `ausearch(8)` source. <https://github.com/linux-audit/audit-userspace/blob/master/docs/ausearch.8>
+
+<a id="ref-416"></a>[416] Linux kernel source, `CONFIG_AUDIT` and `CONFIG_AUDITSYSCALL`. <https://github.com/torvalds/linux/blob/master/init/Kconfig>

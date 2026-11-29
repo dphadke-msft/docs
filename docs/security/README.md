@@ -1,6 +1,6 @@
-# Security for platform and firmware engineers
+# Security guide
 
-Learn how to reason about security, from threat modeling to the cryptography that protects data and firmware.
+Learn how to reason about security and apply it, from threat modeling and cryptography to operating system isolation, enclaves, and firmware.
 
 Start with [Security foundations](foundations.md). It defines the terms, the design principles, and the threat-modeling method that the other pages use.
 

@@ -55,11 +55,11 @@ Training and inference stress a platform in different ways:
 
 Adding accelerators helps only if the rack can power and cool them and the interconnect can feed them. Answer quality is a separate engineering question: it depends on the training data, prompt format, numerical precision, and serving software as well as the model.
 
-**Where things run.** A model runs in a *model server* on one or more GPU nodes. The program that uses it is the *agent host*: a chat app, a command-line tool, or a service. The host sends the model server a request made of tokens and receives tokens back.
+**Where things run.** A model runs in a *model server* on one or more accelerator nodes. An *accelerator node* is a server with GPUs, TPUs, or similar chips. The program that uses the model is the *agent host*: a chat app, a command-line tool, or a service. The host sends the model server a request made of tokens and receives tokens back.
 
 ```mermaid
 flowchart LR
-    C["Agent host<br/>(the application)"] -->|"request: tokens"| G["Model server<br/>(on GPU nodes)"]
+    C["Agent host<br/>(the application)"] -->|"request: tokens"| G["Model server<br/>(on accelerator nodes)"]
     G -->|"reply: tokens"| C
 ```
 

@@ -142,7 +142,7 @@ For high-volume work, test a mid-tier model such as Sol, Sonnet or Hydrogen befo
 
 ### 3. Open-weight models
 
-Start with models you can legally use and physically run. The largest MoE checkpoints need a multi-GPU node or more, even though only a fraction of their parameters are active per token. Self-hosting lets you pin a version and fine-tune it.
+Start with models you can legally use and physically run. The largest MoE checkpoints need a multi-accelerator node or more, even though only a fraction of their parameters are active per token. Self-hosting lets you pin a version and fine-tune it.
 
 The table lists developer and jurisdiction for procurement checks, not as measures of quality. Apache 2.0 and MIT are permissive. Review custom terms for revenue, user-count and Model-as-a-Service restrictions.
 

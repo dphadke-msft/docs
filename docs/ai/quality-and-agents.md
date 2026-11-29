@@ -166,7 +166,7 @@ flowchart LR
     end
     subgraph N["Model server: provider or your cluster"]
         direction TB
-        W["Weights on GPU nodes"]
+        W["Weights on accelerator nodes"]
         K["KV cache and batching"]
     end
     T["Local tools and sandbox"]

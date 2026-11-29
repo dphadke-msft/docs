@@ -45,7 +45,8 @@ Related pages: [AI fundamentals](basics.md), [History of AI](history.md), [Hardw
 | Test-time compute | Inference-time work, such as long reasoning chains, spent to improve an answer |
 | Agent | A model that runs in a loop, in which an agent host runs the tools that the model requests and feeds the results back into the model's context |
 | Agent host | The application that calls the model, runs the agent loop and the tools, and holds the history, permissions, and secrets |
-| Model server | The software that loads a model's weights onto one or more GPU nodes and turns requests into tokens |
+| Model server | The software that loads a model's weights onto one or more accelerator nodes and turns requests into tokens |
+| Accelerator node | A server with GPUs, TPUs, or similar chips, typically 4 to 8 per server |
 | Context window | The tokens a model can use in one request: instructions, tool definitions, history, and retrieved text |
 | Chat template | The model-specific format that turns roles, messages, and tool definitions into the prompt tokens |
 | Tool call | A structured request from the model for the agent host, or the provider, to run a named tool with arguments |

@@ -339,7 +339,7 @@ The [DMTF Redfish Developer Essentials](https://redfish.dmtf.org/essentials) ide
 | [DSP2046](https://www.dmtf.org/sites/default/files/standards/documents/DSP2046_2026.2.pdf) | Redfish Resource and Schema Guide 2026.2 | Consolidated, reader-oriented view of the Redfish schema model |
 | [Redfish Schema Index](https://redfish.dmtf.org/redfish/schema_index) | Published schemas and registries | Machine-readable schema and registry files |
 
-See [DMTF Redfish Developer Essentials](https://redfish.dmtf.org/essentials) for protocol resources and [OpenBMC bmcweb](https://github.com/openbmc/bmcweb) for the OpenBMC implementation.
+See the [Redfish protocol page](redfish/README.md) for the protocol and data model, and [Redfish implementations in OpenBMC](redfish/implementations.md) for bmcweb. See [DMTF Redfish Developer Essentials](https://redfish.dmtf.org/essentials) for protocol resources and [OpenBMC bmcweb](https://github.com/openbmc/bmcweb) for the upstream implementation.
 
 ## References
 

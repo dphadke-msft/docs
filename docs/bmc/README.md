@@ -7,3 +7,4 @@ Reference notes on the protocols and software that a baseboard management contro
 - [SPDM](SPDM-Framework.md): device authentication and measurement, transport bindings, and security.
 - [PLDM](PLDM-Framework.md): the Platform Level Data Model, its standards, and protocol walkthroughs.
 - [Logging and dump framework](Logging-and-Dump-Framework.md): how logs and dumps are collected.
+- [Redfish](redfish/README.md): the Redfish protocol and data model, and the [OpenBMC bmcweb implementation](redfish/implementations.md).

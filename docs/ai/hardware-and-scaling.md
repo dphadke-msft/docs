@@ -57,11 +57,15 @@ Each rack connects 64 chips in a three-dimensional torus. Optical circuit switch
 
 ### 8.4 Other accelerators
 
-AMD's Instinct GPUs and Intel's Gaudi accelerators compete for many of the same workloads. AWS designed Trainium and Inferentia for its cloud. Cerebras and Groq take a different approach to the memory bottleneck: keep more data on chip so compute units spend less time waiting for external memory.
+AMD's Instinct GPUs are the closest competitor to NVIDIA's GPUs. They are programmed through ROCm, AMD's open-source stack, which includes the HIP programming tools, the rocBLAS linear algebra library, and the RCCL collective communication library. PyTorch supports ROCm [[140]](#ref-140).
+
+AWS designs Trainium for training and Inferentia for inference. Both are programmed through the AWS Neuron SDK, which has a compiler, a runtime, and PyTorch and JAX support [[147]](#ref-147). Intel's Gaudi 3 is an accelerator for training and inference. It has 128 GB of HBM2e, 96 MB of on-die SRAM, and 24 × 200 Gb Ethernet ports for scale-up and scale-out [[148]](#ref-148).
+
+Cerebras and Groq put more working data in on-chip SRAM, so compute units wait less on external memory. Cerebras lists 44 GB of SRAM for each WSE-3 wafer [[149]](#ref-149). NVIDIA specifies 500 MB of SRAM per Groq 3 LPU, which it calls primary working storage for inference, and offers Groq 3 LPX as an extension of the Vera Rubin platform [[150]](#ref-150). That SRAM is small next to the HBM capacities in the table below, and the benefit depends on the workload.
 
 ### 8.5 Accelerator comparison
 
-For the figures below, see the Rubin architecture and production specifications [[11]](#ref-11) [[12]](#ref-12), the GB200 specifications [[13]](#ref-13), the Ironwood specifications and architecture [[14]](#ref-14) [[15]](#ref-15) [[16]](#ref-16), and the Rubin rack power and cooling data [[17]](#ref-17).
+For the figures below, see the Rubin architecture and production specifications [[11]](#ref-11) [[12]](#ref-12), the GB200 specifications [[13]](#ref-13), the Ironwood specifications and architecture [[14]](#ref-14) [[15]](#ref-15) [[16]](#ref-16), and the Rubin rack power and cooling data [[17]](#ref-17). The AMD figures come from AMD's product pages and brochures [[133]](#ref-133) [[134]](#ref-134) [[135]](#ref-135) [[136]](#ref-136) [[137]](#ref-137) [[138]](#ref-138). The AWS figures come from the Neuron architecture pages [[141]](#ref-141) [[142]](#ref-142) [[143]](#ref-143) [[146]](#ref-146).
 
 | **Accelerator** | **Dense BF16 (TFLOP/s)** | **Dense FP8 (TFLOP/s)** | **HBM capacity** | **HBM bandwidth** | **Scale-up bandwidth per chip** | **Scale-up domain** |
 |----|----|----|----|----|----|----|
@@ -70,13 +74,20 @@ For the figures below, see the Rubin architecture and production specifications 
 | NVIDIA Rubin (shipping spec) | ~4,000 (estimate) | 17,500 (vendor training figure) | 288 GB HBM4 | 19.2 TB/s | 3.0 TB/s (NVLink 6) | 72 GPUs |
 | Google TPU v5p | 459 | — | 95 GiB | 2.77 TB/s | 1,200 GB/s (ICI) | 8,960 chips |
 | Google TPU7x Ironwood | 2,307 | 4,614 | 192 GiB HBM3E | 7.38 TB/s | 1,200 GB/s (ICI) | 9,216 chips |
+| AMD Instinct MI300X [[133]](#ref-133) | 1,307 | 2,615 | 192 GB HBM3 | 5.3 TB/s | 896 GB/s (7 links at 128 GB/s, Infinity Fabric) [[134]](#ref-134) | 8 GPUs |
+| AMD Instinct MI355X [[135]](#ref-135) | 2,500 | 5,000 | 288 GB HBM3E | 8 TB/s | 7 links at 144 GB/s each (Infinity Fabric) [[136]](#ref-136) | 8 GPUs |
+| AMD Instinct MI455X in Helios [[137]](#ref-137) | 5,000 | 20,100 (sparsity not stated) | 432 GB HBM4 | 23.3 TB/s | 3.6 TB/s, both directions (UALink over Ethernet) [[138]](#ref-138) | 72 GPUs |
+| AWS Trainium2 [[141]](#ref-141) | 667 | 1,299 | 96 GiB HBM3 | 2.9 TB/s | 1,280 GB/s (NeuronLink-v3) | 16 chips per instance, 64 per UltraServer [[146]](#ref-146) |
+| AWS Trainium3 [[142]](#ref-142) | 671 | 2,517 (MXFP8) | 144 GiB HBM3e | 4.9 TB/s | 2,560 GB/s, both directions (NeuronLink-v4) [[143]](#ref-143) | 64 or 144 chips per UltraServer |
 | Microsoft Maia 100 [[71]](#ref-71) | — | — | 64 GB HBM2E | 1.8 TB/s | — | — |
 | Microsoft Maia 200 [[72]](#ref-72) | — | — | 216 GB HBM3e | 7 TB/s | 2.8 TB/s (bidirectional) | — |
 | Microsoft Maia 300 (announced) [[73]](#ref-73) | — | — | ~288 GB HBM4 (rack total ÷ 96) | 18 TB/s | — | 96 accelerators |
 
 A dash means the sources do not give a comparable figure. It does not mean zero.
 
-The GB200 values divide NVIDIA's rack totals by 72 GPUs: 13.4 TB of HBM3e, 576 TB/s of memory bandwidth, and 360 dense FP8 PFLOP/s [[13]](#ref-13). The BF16 estimate assumes half the FP8 rate. Rubin's BF16 figure is also an estimate, at roughly a quarter of its FP8 rate. The table uses Rubin's revised shipping specifications and Google Cloud's published TPU specifications. Compare link rates in the context of their topology: NVLink uses switches, while ICI uses a three-dimensional torus.
+The GB200 values divide NVIDIA's rack totals by 72 GPUs: 13.4 TB of HBM3e, 576 TB/s of memory bandwidth, and 360 dense FP8 PFLOP/s [[13]](#ref-13). The BF16 estimate assumes half the FP8 rate. Rubin's BF16 figure is also an estimate, at roughly a quarter of its FP8 rate. The table uses Rubin's revised shipping specifications and Google Cloud's published TPU specifications. Compare link rates in the context of their topology: NVLink uses switches, ICI uses a three-dimensional torus, AMD's MI300X and MI355X use a point-to-point Infinity Fabric mesh among eight GPUs, Helios uses UALink over Ethernet, and Trainium uses NeuronLink.
+
+For AMD, the table uses AMD's figure without sparsity wherever AMD lists a separate sparsity figure. AMD does not state whether its MI455X FP8 figure assumes sparsity. The MI450X has the same compute and memory bandwidth as the MI455X with 288 GB of HBM4. AMD launched the MI455X and the Helios rack in July 2026 [[139]](#ref-139). For Trainium3, AWS's architecture pages give 4.9 TB/s of memory bandwidth and 2,560 GB/s of NeuronLink bandwidth summed over both directions [[142]](#ref-142) [[143]](#ref-143). Other AWS pages give 4.7 TB/s and 2 TB/s, so the table uses the architecture pages. AWS announced general availability of the Trainium3 UltraServers in December 2025 [[144]](#ref-144).
 
 ### 8.6 The memory wall
 
@@ -229,3 +240,37 @@ Compare configurations at the same answer quality and latency target. [Batching]
 <a id="ref-72"></a>[72] Microsoft, "Maia 200: The AI accelerator built for inference," January 2026. <https://blogs.microsoft.com/blog/2026/01/26/maia-200-the-ai-accelerator-built-for-inference/>
 
 <a id="ref-73"></a>[73] Microsoft, "Microsoft to expand Azure Maia system to multi-gigawatt deployments," October 2026. <https://blogs.microsoft.com/blog/2026/10/12/microsoft-to-expand-azure-maia-system-to-multi-gigawatt-deployments/>
+
+<a id="ref-133"></a>[133] AMD, "AMD Instinct MI300X accelerators," product page. <https://www.amd.com/en/products/accelerators/instinct/mi300/mi300x.html>
+
+<a id="ref-134"></a>[134] AMD, "AMD Instinct MI300X platform data sheet." <https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/data-sheets/amd-instinct-mi300x-platform-data-sheet.pdf>
+
+<a id="ref-135"></a>[135] AMD, "AMD Instinct MI355X GPU," product page. <https://www.amd.com/en/products/accelerators/instinct/mi350/mi355x.html>
+
+<a id="ref-136"></a>[136] AMD, "AMD Instinct MI355X platform brochure." <https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/product-briefs/amd-instinct-miI355x-platform-brochure.pdf>
+
+<a id="ref-137"></a>[137] AMD, "AMD Instinct MI455X GPU," product page. <https://www.amd.com/en/products/accelerators/instinct/mi400/mi455x.html>
+
+<a id="ref-138"></a>[138] AMD, "AMD Instinct MI455X GPU brochure." <https://www.amd.com/content/dam/amd/en/documents/products/accelerators/instinct/amd-instinct-mi455x_brochure.pdf>
+
+<a id="ref-139"></a>[139] AMD, "AAI 2026: AMD delivers full-stack compute for the agentic AI era," press release, July 2026. <https://ir.amd.com/news-events/press-releases/detail/1294/aai-2026-amd-delivers-full-stack-compute-for-the-agentic-ai-era>
+
+<a id="ref-140"></a>[140] AMD, "What is ROCm?" and "PyTorch compatibility," ROCm documentation. <https://rocm.docs.amd.com/en/docs-7.2.0/what-is-rocm.html> and <https://rocm.docs.amd.com/en/docs-7.2.0/compatibility/ml-compatibility/pytorch-compatibility.html>
+
+<a id="ref-141"></a>[141] AWS, "Trainium2 architecture," AWS Neuron documentation. <https://awsdocs-neuron.readthedocs-hosted.com/en/latest/about-neuron/arch/neuron-hardware/trainium2.html>
+
+<a id="ref-142"></a>[142] AWS, "Trainium3 architecture," AWS Neuron documentation. <https://awsdocs-neuron.readthedocs-hosted.com/en/latest/about-neuron/arch/neuron-hardware/trainium3.html>
+
+<a id="ref-143"></a>[143] AWS, "Trn3 UltraServer architecture," AWS Neuron documentation. <https://awsdocs-neuron.readthedocs-hosted.com/en/latest/about-neuron/arch/neuron-hardware/trn3-arch.html>
+
+<a id="ref-144"></a>[144] AWS, "Amazon EC2 Trn3 UltraServers now generally available," December 2025. <https://aws.amazon.com/about-aws/whats-new/2025/12/amazon-ec2-trn3-ultraservers/>
+
+<a id="ref-146"></a>[146] AWS, "Trn2 instance architecture," AWS Neuron documentation. <https://awsdocs-neuron.readthedocs-hosted.com/en/latest/about-neuron/arch/neuron-hardware/trn2-arch.html>
+
+<a id="ref-147"></a>[147] AWS, "AWS Neuron," product page. <https://aws.amazon.com/ai/machine-learning/neuron/>
+
+<a id="ref-148"></a>[148] Intel, "Intel Gaudi 3 AI accelerator white paper." <https://cdrdv2-public.intel.com/817486/gaudi-3-ai-accelerator-white-paper.pdf>
+
+<a id="ref-149"></a>[149] Cerebras, "CS-3 data sheet." <https://cdn.sanity.io/files/e4qjo92p/production/864133620041e5af418074842e42a669c137fa23.pdf>
+
+<a id="ref-150"></a>[150] NVIDIA, "Inside NVIDIA Groq 3 LPX: the low-latency inference accelerator for the NVIDIA Vera Rubin platform," NVIDIA Technical Blog. <https://developer.nvidia.com/blog/inside-nvidia-groq-3-lpx-the-low-latency-inference-accelerator-for-the-nvidia-vera-rubin-platform/>

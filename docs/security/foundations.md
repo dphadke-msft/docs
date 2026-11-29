@@ -4,7 +4,7 @@
 
 Learn the vocabulary, the design principles, and the threat-modeling method that every other page in this section uses.
 
-Related pages: [Applied cryptography](cryptography.md), [Secure protocols and PKI](protocols-and-pki.md), [Operating system security and isolation](os-and-isolation.md), [Enclaves and attestation](enclaves-and-attestation.md), [Platform and firmware security](platform-and-firmware.md).
+Related pages: [Applied cryptography](cryptography.md), [Cryptography performance](crypto-performance.md), [Cryptography libraries and the kernel crypto framework](crypto-stacks.md), [Secure protocols and PKI](protocols-and-pki.md), [Operating system security and isolation](os-and-isolation.md), [Enclaves and attestation](enclaves-and-attestation.md), [Platform and firmware security](platform-and-firmware.md).
 
 <details markdown="1">
 <summary>Contents</summary>

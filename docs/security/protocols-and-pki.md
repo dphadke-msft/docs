@@ -4,7 +4,7 @@
 
 Learn how TLS, certificates, SSH, and the OAuth family establish identity and protect data in transit, and where each one fails.
 
-Related pages: [Security foundations](foundations.md), [Applied cryptography](cryptography.md), [Operating system security and isolation](os-and-isolation.md), [Enclaves and attestation](enclaves-and-attestation.md), [Platform and firmware security](platform-and-firmware.md).
+Related pages: [Security foundations](foundations.md), [Applied cryptography](cryptography.md), [Cryptography performance](crypto-performance.md), [Cryptography libraries and the kernel crypto framework](crypto-stacks.md), [Operating system security and isolation](os-and-isolation.md), [Enclaves and attestation](enclaves-and-attestation.md), [Platform and firmware security](platform-and-firmware.md).
 
 <details markdown="1">
 <summary>Contents</summary>

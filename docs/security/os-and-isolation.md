@@ -4,7 +4,7 @@
 
 Learn how Linux limits what a process can do, how the controls combine, and where each boundary stops.
 
-Related pages: [Security foundations](foundations.md), [Applied cryptography](cryptography.md), [Secure protocols and PKI](protocols-and-pki.md), [Enclaves and attestation](enclaves-and-attestation.md), [Platform and firmware security](platform-and-firmware.md).
+Related pages: [Security foundations](foundations.md), [Applied cryptography](cryptography.md), [Cryptography performance](crypto-performance.md), [Cryptography libraries and the kernel crypto framework](crypto-stacks.md), [Secure protocols and PKI](protocols-and-pki.md), [Enclaves and attestation](enclaves-and-attestation.md), [Platform and firmware security](platform-and-firmware.md), [Linux Security Modules](lsm/README.md).
 
 <details markdown="1">
 <summary>Contents</summary>
@@ -66,6 +66,8 @@ The Linux Security Modules (LSM) framework lets MAC systems plug into the kernel
 | Landlock | Lets any process, including an unprivileged one, restrict itself, for example to certain parts of the filesystem [[53]](#ref-53) |
 
 The first two are policies that an administrator writes for the whole system. Landlock is for a program that restricts itself. Landlock's network rules depend on the kernel's interface version, so check what your kernel supports before you rely on them [[53]](#ref-53).
+
+For how the framework works and for the other modules, see [Linux Security Modules](lsm/README.md).
 
 ## 4. Isolation primitives
 

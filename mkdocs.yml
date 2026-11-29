@@ -55,8 +55,16 @@ nav:
       - Start here: security/README.md
       - Security foundations: security/foundations.md
       - Applied cryptography: security/cryptography.md
+      - Cryptography performance: security/crypto-performance.md
+      - Cryptography libraries and kernel framework: security/crypto-stacks.md
       - Secure protocols and PKI: security/protocols-and-pki.md
       - Operating system security and isolation: security/os-and-isolation.md
+      - Linux Security Modules:
+          - Overview: security/lsm/README.md
+          - SELinux: security/lsm/selinux.md
+          - AppArmor: security/lsm/apparmor.md
+          - Other modules: security/lsm/other-modules.md
+          - LSMs in practice: security/lsm/practice.md
       - Enclaves and attestation: security/enclaves-and-attestation.md
       - Platform and firmware security: security/platform-and-firmware.md
 validation:

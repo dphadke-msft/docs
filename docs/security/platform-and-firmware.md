@@ -4,7 +4,7 @@
 
 Learn how a server platform establishes trust from the first instruction it runs, how firmware gets updated safely, and where the baseboard management controller (BMC) fits.
 
-Related pages: [Security foundations](foundations.md), [Applied cryptography](cryptography.md), [Secure protocols and PKI](protocols-and-pki.md), [Operating system security and isolation](os-and-isolation.md), [Enclaves and attestation](enclaves-and-attestation.md).
+Related pages: [Security foundations](foundations.md), [Applied cryptography](cryptography.md), [Cryptography performance](crypto-performance.md), [Cryptography libraries and the kernel crypto framework](crypto-stacks.md), [Secure protocols and PKI](protocols-and-pki.md), [Operating system security and isolation](os-and-isolation.md), [Enclaves and attestation](enclaves-and-attestation.md).
 
 <details markdown="1">
 <summary>Contents</summary>

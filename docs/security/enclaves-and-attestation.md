@@ -4,7 +4,7 @@
 
 Learn what trusted execution environments protect, how a remote party can verify one, and which attacks show the limits of the protection.
 
-Related pages: [Security foundations](foundations.md), [Applied cryptography](cryptography.md), [Secure protocols and PKI](protocols-and-pki.md), [Operating system security and isolation](os-and-isolation.md), [Platform and firmware security](platform-and-firmware.md).
+Related pages: [Security foundations](foundations.md), [Applied cryptography](cryptography.md), [Cryptography performance](crypto-performance.md), [Cryptography libraries and the kernel crypto framework](crypto-stacks.md), [Secure protocols and PKI](protocols-and-pki.md), [Operating system security and isolation](os-and-isolation.md), [Platform and firmware security](platform-and-firmware.md).
 
 <details markdown="1">
 <summary>Contents</summary>

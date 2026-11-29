@@ -52,6 +52,10 @@ nav:
       - SPDM: bmc/SPDM-Framework.md
       - PLDM: bmc/PLDM-Framework.md
       - Logging and dump: bmc/Logging-and-Dump-Framework.md
+  - Security:
+      - Start here: security/README.md
+      - Security foundations: security/foundations.md
+      - Applied cryptography: security/cryptography.md
 validation:
   links:
     anchors: warn

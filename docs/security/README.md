@@ -1,0 +1,12 @@
+# Security for platform and firmware engineers
+
+Learn how to reason about security, from threat modeling to the cryptography that protects data and firmware.
+
+Start with [Security foundations](foundations.md). It defines the terms, the design principles, and the threat-modeling method that the other pages use.
+
+| Page | Read it when you want to… |
+|---|---|
+| [Security foundations](foundations.md) | Describe what you protect and from whom, run a threat model, and review a design against proven principles |
+| [Applied cryptography](cryptography.md) | Choose algorithms, avoid common mistakes, manage keys, and plan the move to post-quantum cryptography |
+
+For security of AI systems, see [Securing AI systems](../ai/security.md). For the SPDM protocol that authenticates devices and reports their measurements, see the [SPDM framework](../bmc/SPDM-Framework.md).

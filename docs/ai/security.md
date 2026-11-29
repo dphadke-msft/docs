@@ -34,7 +34,7 @@ Security for an AI system is a stack of separate problems. An attacker can enter
 
 Keep one rule in mind throughout. A control counts only if it still works when the model has been fooled. Enforce limits in code, in the operating system, or in hardware, not in the prompt.
 
-Four public frameworks help you organize the work:
+Four public frameworks help you organize the work. For the general vocabulary, threat-modeling method, and design principles, see [Security foundations](../security/foundations.md). For the cryptography behind TLS and attestation, see [Applied cryptography](../security/cryptography.md).
 
 - OWASP's Top 10 for LLM Applications (2025) names ten risks: prompt injection, sensitive information disclosure, supply chain, data and model poisoning, improper output handling, excessive agency, system prompt leakage, vector and embedding weaknesses, misinformation, and unbounded consumption [[81]](#ref-81).
 - MITRE ATLAS is a public knowledge base of adversary tactics and techniques that target AI systems [[113]](#ref-113).

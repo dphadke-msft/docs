@@ -33,7 +33,7 @@ plugins:
         glossary.md: ai/glossary.md
 nav:
   - Home: index.md
-  - AI guide:
+  - AI:
       - Start here: ai/README.md
       - AI fundamentals: ai/basics.md
       - History of AI: ai/history.md

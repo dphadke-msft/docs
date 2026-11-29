@@ -54,6 +54,8 @@ This section is the single place that defines how to measure these terms. Sectio
 
 OpenTelemetry's GenAI conventions define TTFT and TPOT as histograms in seconds. In that convention, TPOT counts the time per token after the first token [[119]](#ref-119). Keep the same boundary when you compare systems. A tool that measures TPOT from the start of the request is measuring something different.
 
+OpenTelemetry calls the application that calls the model the *client*, and the serving side the *server* [[119]](#ref-119). In this guide, those are the agent host and the model server.
+
 Report percentiles, not averages (the SRE book discusses percentiles for service level indicators [[118]](#ref-118)). A few very slow requests change the experience of many users and barely move the mean.
 
 ### 19.3 Signals by layer
@@ -85,6 +87,8 @@ Consider the manual-lookup agent from section [14.1](quality-and-agents.md#141-t
 | 2 | `chat` | Model and version, input and output tokens, TTFT, TPOT |
 | 3 | `execute_tool` | Tool name, time taken, number of results, the manual revision that was returned |
 | 4 | `chat` | The same fields as span 2, for the model's second call |
+
+A provider-hosted tool runs inside the model call, so the agent host records no `execute_tool` span for it. Look for the tool's call and result in the reply instead [[126]](#ref-126).
 
 Now use the trace to answer each question.
 
@@ -154,3 +158,5 @@ For each question, you should be able to point to the signal and show a recent e
 <a id="ref-121"></a>[121] vLLM project, metrics documentation (`docs/usage/metrics.md` and `docs/design/metrics.md`) and `vllm/v1/metrics/loggers.py`, main branch. <https://github.com/vllm-project/vllm/tree/main/docs>
 
 <a id="ref-122"></a>[122] DMTF, Redfish schemas `EnvironmentMetrics`, `TelemetryService`, and `Power`. <https://redfish.dmtf.org/schemas/v1/EnvironmentMetrics.v1_7_0.json> and <https://redfish.dmtf.org/schemas/v1/TelemetryService.v1_4_1.json>
+
+<a id="ref-126"></a>[126] Anthropic, "Server tools." <https://platform.claude.com/docs/en/agents-and-tools/tool-use/server-tools>

@@ -55,6 +55,16 @@ Training and inference stress a platform in different ways:
 
 Adding accelerators helps only if the rack can power and cool them and the interconnect can feed them. Answer quality is a separate engineering question: it depends on the training data, prompt format, numerical precision, and serving software as well as the model.
 
+**Where things run.** A model runs in a *model server* on one or more GPU nodes. The program that uses it is the *agent host*: a chat app, a command-line tool, or a service. The host sends the model server a request made of tokens and receives tokens back.
+
+```mermaid
+flowchart LR
+    C["Agent host<br/>(the application)"] -->|"request: tokens"| G["Model server<br/>(on GPU nodes)"]
+    G -->|"reply: tokens"| C
+```
+
+The model server does not run your code or tools. Section [14.1](quality-and-agents.md#141-the-agent-loop) shows how an agent host adds tools, and what a model server does and does not keep between requests.
+
 **Learning path.** Start with the fundamentals, then follow the question you need to answer. Section numbers run across all of the pages; gaps in a page's contents point to material on a companion page.
 
 | Page | Read it when you want to… |

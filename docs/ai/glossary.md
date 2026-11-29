@@ -43,8 +43,16 @@ Related pages: [AI fundamentals](basics.md), [History of AI](history.md), [Hardw
 | State-space model (SSM) | A sequence model with a fixed-size recurrent state instead of a growing KV cache |
 | Distillation | Training a smaller student model from a larger teacher's outputs |
 | Test-time compute | Inference-time work, such as long reasoning chains, spent to improve an answer |
-| Agent | A model run in a loop that calls tools and feeds the results back into its context |
-| MCP | Model Context Protocol: JSON-RPC standard for connecting models' hosts to tools, resources and prompts |
+| Agent | A model that runs in a loop, in which an agent host runs the tools that the model requests and feeds the results back into the model's context |
+| Agent host | The application that calls the model, runs the agent loop and the tools, and holds the history, permissions, and secrets |
+| Model server | The software that loads a model's weights onto one or more GPU nodes and turns requests into tokens |
+| Context window | The tokens a model can use in one request: instructions, tool definitions, history, and retrieved text |
+| Chat template | The model-specific format that turns roles, messages, and tool definitions into the prompt tokens |
+| Tool call | A structured request from the model for the agent host, or the provider, to run a named tool with arguments |
+| Provider-hosted tool | A tool that the model provider runs inside the API call, such as web search or code execution |
+| Prefix caching | Reuse of the computed KV cache when a new prompt starts with the same tokens as a recent one |
+| Stored conversation state | Conversation history that a provider API keeps for you, so the agent host does not resend it |
+| MCP | Model Context Protocol: JSON-RPC standard for connecting agent hosts to tools, resources and prompts |
 | RAG | Retrieval-augmented generation: fetching external passages into the prompt |
 | Structured decoding | Constraining output tokens to match a schema or grammar |
 | RLHF | Reinforcement learning from human feedback: training a model on human rankings of its outputs |

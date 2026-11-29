@@ -131,7 +131,7 @@ A stable service name does not guarantee stable behavior. Chen, Zaharia, and Zou
 
 ### 14.1 The agent loop
 
-An *agent* is a model running in a loop controlled by a host application. The model can ask for a tool; the host decides whether to execute it. Consider a user asking, “What timeout does the current manual specify?”
+An *agent* is a model running in a loop controlled by an *agent host*, the application that calls the model. The model can ask for a tool; the agent host decides whether to execute it. Consider a user asking, “What timeout does the current manual specify?”
 
 1. **Request.** The host gives the model the question and a read-only manual-search tool. The model returns a structured search request for the timeout, not a timeout value.
 2. **Execute.** The host checks the arguments and permissions, runs the search, and adds the matching passage, manual revision, and section to the next request.
@@ -140,11 +140,48 @@ An *agent* is a model running in a loop controlled by a host application. The mo
 
 If the final value is wrong, inspect the search request, the returned passage, and the answer in order. A search that returned the old manual needs a different fix from a model that misquoted the current one. Each model turn adds another prefill and decode pass; keeping irrelevant search results in the history also enlarges later requests.
 
+**Where each part runs.** The agent host runs the loop. The model server turns a request into tokens. When the model wants a tool, it returns a tool request, and the agent host runs the tool.
+
+```mermaid
+flowchart LR
+    C["Agent host"] -->|"request"| G["Model server"]
+    G -->|"reply or tool request"| C
+    C -->|"run if allowed"| T["Local tools<br/>search, shell, MCP servers"]
+    T -->|"result"| C
+```
+
+Each step is a new request. In a stateless API, the agent host sends the instructions, tool definitions, history, and new tool result every time. OpenAI's Chat Completions [[123]](#ref-123), Anthropic's Messages API [[124]](#ref-124), and Gemini's `generateContent` [[125]](#ref-125) work this way. Some APIs store the state for you instead, such as OpenAI's Responses API and Google's Interactions API [[123]](#ref-123) [[125]](#ref-125). Stored state means the provider keeps your prompts, so apply the retention rule in section [15.6](security.md#156-serving-tenant-isolation-and-data-leakage).
+
+The model server tokenizes each request and renders it with the model's chat template, which includes the tool definitions [[132]](#ref-132). Where this step runs depends on the serving stack. The serving stack can also reuse computed work when a prompt starts with a prefix it has seen recently [[131]](#ref-131). OpenAI does this automatically [[129]](#ref-129). Anthropic requires you to opt in with `cache_control` [[130]](#ref-130). Reuse cuts prefill work, not decode work.
+
+Some tools run on the provider's side. Web search, code execution, and file search can run inside one API call, and the results come back in the reply [[126]](#ref-126) [[127]](#ref-127) [[128]](#ref-128). A remote MCP connector makes the provider call a tool server for you [[127]](#ref-127). These tools run outside your sandbox, so section [15.4](security.md#154-tools-and-mcp) covers what changes.
+
+```mermaid
+flowchart LR
+    subgraph H["Agent host: your side"]
+        direction TB
+        L["Loop and stop limits"]
+        S["History and context"]
+        P["Permissions and secrets"]
+    end
+    subgraph N["Model server: provider or your cluster"]
+        direction TB
+        W["Weights on GPU nodes"]
+        K["KV cache and batching"]
+    end
+    T["Local tools and sandbox"]
+    X["Provider-hosted tools"]
+    H -->|"context each step"| N
+    N -->|"tokens"| H
+    H --> T
+    N -.->|"some APIs only"| X
+```
+
 ### 14.2 Tools and MCP
 
 *Tool calling* (function calling) defines what the model can request. The host supplies a tool name, description, and JSON Schema for the arguments. Structured decoding can constrain the request to that schema (section [6.6](basics.md#66-faster-decoding-disaggregated-serving-and-structured-output)). Valid syntax does not establish that the model chose the right manual or has permission to read it.
 
-The *Model Context Protocol* (MCP) connects hosts to tool providers. In revision 2026-07-28 [[60]](#ref-60), the host’s client exchanges JSON-RPC 2.0 messages with a server. A server can offer *tools* (discover with `tools/list`, invoke with `tools/call`), *resources* (data), and *prompts* (templates). The standard transports are newline-delimited JSON-RPC over subprocess standard input and output (stdio), and Streamable HTTP. Check the revision both sides implement: revisions differ, for example, on whether to initialize a session first.
+The *Model Context Protocol* (MCP) connects agent hosts to tool providers. In revision 2026-07-28 [[60]](#ref-60), the agent host’s client exchanges JSON-RPC 2.0 messages with a server. A server can offer *tools* (discover with `tools/list`, invoke with `tools/call`), *resources* (data), and *prompts* (templates). The standard transports are newline-delimited JSON-RPC over subprocess standard input and output (stdio), and Streamable HTTP. Check the revision both sides implement: revisions differ, for example, on whether to initialize a session first.
 
 ### 14.3 Context engineering and retrieval
 
@@ -160,7 +197,7 @@ Three kinds of text reach the model before it acts. Each one is context, so each
 - *Instructions* apply across tasks. A system prompt is one example. Another is a file in a repository that tells an agent how to build and test the project. Hosts often load instructions on every request. GitHub Copilot, for example, reads its repository-wide instructions file on each chat or agent request [[79]](#ref-79). The open `AGENTS.md` format gives agents a predictable place for build steps, tests, and conventions [[77]](#ref-77).
 - A *skill* is a folder that contains a `SKILL.md` file and, optionally, scripts and reference files [[75]](#ref-75). At startup, the host loads only each skill's name and description, about 100 tokens per skill according to the specification. The model reads the full `SKILL.md` when a task matches the description. It opens other files only when it needs them. This *progressive disclosure* lets an agent hold many skills without paying for all of them in every request.
 
-The three differ in when the text enters the context and who decides. Instructions are usually always present. The model chooses a skill from its description. A tool result arrives only when the model requests the tool. When an agent behaves unexpectedly, check which of these entered the context before you change the model or rewrite the prompt.
+The three differ in when the text enters the context and who decides. The agent host reads the instruction files and builds all three into the request. The model server never reads your repository. Instructions are usually always present. The model chooses a skill from its description. A tool result arrives only when the model requests the tool. When an agent behaves unexpectedly, check which of these entered the context before you change the model or rewrite the prompt.
 
 Instructions guide the model but do not enforce anything. A model can ignore a rule. A skill can list tools as pre-approved, but the specification marks that field experimental, and the host decides what actually runs. Enforce limits in the host (section [15.3](security.md#153-applications-and-agents-prompt-injection-and-excessive-agency)). For how to write each kind of text, see [Appendix D](working-with-agents.md#appendix-d-writing-effective-prompts-instructions-and-skills).
 
@@ -193,3 +230,23 @@ Keep the host’s permissions independent of retrieved text (section [15.3](secu
 <a id="ref-77"></a>[77] "AGENTS.md: a simple, open format for guiding coding agents." <https://agents.md>
 
 <a id="ref-79"></a>[79] Harrison, "5 tips for writing better custom instructions for Copilot," GitHub Blog, September 2025 (updated June 2026). <https://github.blog/ai-and-ml/github-copilot/5-tips-for-writing-better-custom-instructions-for-copilot/>
+
+<a id="ref-123"></a>[123] OpenAI, "Conversation state," API guide. <https://developers.openai.com/api/docs/guides/conversation-state>
+
+<a id="ref-124"></a>[124] Anthropic, "Working with the Messages API." <https://platform.claude.com/docs/en/build-with-claude/working-with-messages>
+
+<a id="ref-125"></a>[125] Google, "Migrate to the Interactions API," Gemini API documentation. <https://ai.google.dev/gemini-api/docs/migrate-to-interactions>
+
+<a id="ref-126"></a>[126] Anthropic, "Server tools." <https://platform.claude.com/docs/en/agents-and-tools/tool-use/server-tools>
+
+<a id="ref-127"></a>[127] OpenAI, "MCP and connectors," API guide. <https://developers.openai.com/api/docs/guides/tools-connectors-mcp>
+
+<a id="ref-128"></a>[128] Google, "Tools," Gemini API documentation. <https://ai.google.dev/gemini-api/docs/tools>
+
+<a id="ref-129"></a>[129] OpenAI, "Prompt caching," API guide. <https://developers.openai.com/api/docs/guides/prompt-caching>
+
+<a id="ref-130"></a>[130] Anthropic, "Prompt caching." <https://platform.claude.com/docs/en/build-with-claude/prompt-caching>
+
+<a id="ref-131"></a>[131] vLLM project, "Automatic Prefix Caching" (`docs/features/automatic_prefix_caching.md`). <https://github.com/vllm-project/vllm/blob/main/docs/features/automatic_prefix_caching.md>
+
+<a id="ref-132"></a>[132] vLLM project, "Tool Calling" (`docs/features/tool_calling.md`). <https://github.com/vllm-project/vllm/blob/main/docs/features/tool_calling.md>

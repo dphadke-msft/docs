@@ -100,7 +100,7 @@ Guardrail models and content filters can flag problems, but they can miss them. 
 
 ### 15.4 Tools and MCP
 
-The Model Context Protocol (MCP) connects a host to tool servers (section [14.2](quality-and-agents.md#142-tools-and-mcp)). Revision 2026-07-28 says to treat descriptions of tool behavior, including annotations, as untrusted unless they come from a trusted server [[60]](#ref-60).
+The Model Context Protocol (MCP) connects an agent host to tool servers (section [14.2](quality-and-agents.md#142-tools-and-mcp)). Revision 2026-07-28 says to treat descriptions of tool behavior, including annotations, as untrusted unless they come from a trusted server [[60]](#ref-60).
 
 Authorization is optional for MCP servers. Implementations that support it must follow the specification, including validating that access tokens were issued for the server itself [[86]](#ref-86). The security best-practices page describes two attacks [[87]](#ref-87):
 
@@ -109,9 +109,11 @@ Authorization is optional for MCP servers. Implementations that support it must 
 
 Treat each tool server as a dependency. Keep an inventory of servers and versions, because OWASP lists supply chain as LLM03 [[81]](#ref-81). Give each server its own narrowly scoped credentials. Review a server's tool descriptions as carefully as you would review its code.
 
+**Provider-hosted tools.** Some tools run on the provider's side, not on your agent host [[126]](#ref-126) [[127]](#ref-127). Your sandbox does not cover them. A remote MCP connector also sends the request, and any credentials you give it, to a server that you do not run [[127]](#ref-127). Approve these tools like any other integration. OpenAI's MCP tool can require explicit approval for calls [[127]](#ref-127).
+
 ### 15.5 Sandboxing agent execution
 
-An agent that runs commands or code does so with whatever access its process has. Instructions cannot limit that access. A *sandbox* is an environment that limits it from the outside, so that a fooled model can do only limited harm.
+An agent that runs commands or code does so with whatever access its process has. Instructions cannot limit that access. A *sandbox* is an environment that limits it from the outside, so that a fooled model can do only limited harm. The sandbox sits beside the agent host. It does not run on the model server, and it does not cover tools that the provider runs for you (section [15.4](#154-tools-and-mcp)).
 
 Anthropic's description of Claude Code sandboxing makes a point that applies to any agent: effective sandboxing needs both filesystem and network isolation. Without network isolation, data could be exfiltrated. Without filesystem isolation, an agent could escape the sandbox and gain network access [[88]](#ref-88).
 
@@ -143,7 +145,7 @@ A model server is a network service that parses untrusted requests. Run it in th
 
 **Shared caches.** Prefix caching reuses computed attention state across requests (section [6.5](basics.md#65-making-inference-cheaper)). Gu et al. audited API providers and found evidence of global cache sharing across users in seven providers. Timing differences can then create potential prompt-privacy leakage [[97]](#ref-97). Carlini and Nasr show that the timing of encrypted network traffic can reveal information about the content of language-model conversations [[98]](#ref-98). Scope caches to a tenant or trust domain, and do not share a prefix cache across mutually distrusting users.
 
-**Data in logs and context.** Prompts and responses can contain sensitive data [[95]](#ref-95). Decide what you log, who can read it, and how long you keep it. Apply the same policy to conversation history and to vector stores. Retrieval must apply the requesting user's permissions. OWASP lists vector and embedding weaknesses as LLM08 [[81]](#ref-81).
+**Data in logs and context.** Prompts and responses can contain sensitive data [[95]](#ref-95). Decide what you log, who can read it, and how long you keep it. Apply the same policy to conversation history and to vector stores. Some provider APIs store conversation state by default (section [14.1](quality-and-agents.md#141-the-agent-loop)). Check the default for your API, and apply your retention rule to what the provider keeps [[123]](#ref-123) [[125]](#ref-125). Retrieval must apply the requesting user's permissions. OWASP lists vector and embedding weaknesses as LLM08 [[81]](#ref-81).
 
 **System prompts.** OWASP lists system prompt leakage as LLM07 [[81]](#ref-81). Do not treat a system prompt as a secret. Keep credentials and authorization rules out of it.
 
@@ -291,3 +293,11 @@ Use the checklist to review each layer. For every question, you should be able t
 <a id="ref-115"></a>[115] Microsoft AI Red Team, "Lessons From Red Teaming 100 Generative AI Products," 2025. <https://arxiv.org/abs/2501.07238>
 
 <a id="ref-116"></a>[116] Debenedetti et al., "AgentDojo: A Dynamic Environment to Assess Attacks and Defenses for LLM Agents," 2024. <https://arxiv.org/abs/2406.13352>
+
+<a id="ref-123"></a>[123] OpenAI, "Conversation state," API guide. <https://developers.openai.com/api/docs/guides/conversation-state>
+
+<a id="ref-125"></a>[125] Google, "Migrate to the Interactions API," Gemini API documentation. <https://ai.google.dev/gemini-api/docs/migrate-to-interactions>
+
+<a id="ref-126"></a>[126] Anthropic, "Server tools." <https://platform.claude.com/docs/en/agents-and-tools/tool-use/server-tools>
+
+<a id="ref-127"></a>[127] OpenAI, "MCP and connectors," API guide. <https://developers.openai.com/api/docs/guides/tools-connectors-mcp>

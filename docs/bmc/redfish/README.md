@@ -49,7 +49,7 @@ Resources form a graph:
 
 - A resource is identified by its `@odata.id` URI and describes its type with `@odata.type`.
 - Properties describe state and configuration; links connect the resource to related resources and collections.
-- A retrieved resource collection includes `Members@odata.count`, which reports the total even when the response is paged. Follow `Members@odata.nextLink` when present to get the next page.
+- A retrieved resource collection includes <!--email_off--><code>Members@odata.count</code><!--/email_off-->, which reports the total even when the response is paged. Follow <!--email_off--><code>Members@odata.nextLink</code><!--/email_off--> when present to get the next page.
 - `Actions` expose operations that are not simple property updates. Action targets and parameters are defined by the resource schema.
 - Vendor extensions use `Oem` for resource properties, `Actions.Oem` for actions, and `Links.Oem` for links.
 
@@ -65,7 +65,7 @@ Redfish responses use JSON representations with OData annotations. Common annota
 | `@odata.type` | Schema type of the representation |
 | `@odata.context` | Metadata context for the representation |
 | `@odata.etag` | Entity tag (ETag) identifying a version of the resource, when supplied |
-| `Members@odata.nextLink` | Continuation URI when more members remain |
+| <!--email_off--><code>Members@odata.nextLink</code><!--/email_off--> | Continuation URI when more members remain |
 
 The `$metadata` document uses the Common Schema Definition Language (CSDL) to describe OData types and reference schema documents. DMTF also publishes JSON Schema for validating JSON representations. Use the [Redfish Schema Index](https://redfish.dmtf.org/redfish/schema_index) to find the schema version advertised by `@odata.type`.
 

@@ -28,7 +28,6 @@ plugins:
         hardware-and-scaling.md: ai/hardware-and-scaling.md
         models.md: ai/models.md
         quality-and-agents.md: ai/quality-and-agents.md
-        security.md: ai/security.md
         observability.md: ai/observability.md
         working-with-agents.md: ai/working-with-agents.md
         glossary.md: ai/glossary.md

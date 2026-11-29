@@ -56,6 +56,10 @@ nav:
       - Start here: security/README.md
       - Security foundations: security/foundations.md
       - Applied cryptography: security/cryptography.md
+      - Secure protocols and PKI: security/protocols-and-pki.md
+      - Operating system security and isolation: security/os-and-isolation.md
+      - Enclaves and attestation: security/enclaves-and-attestation.md
+      - Platform and firmware security: security/platform-and-firmware.md
 validation:
   links:
     anchors: warn

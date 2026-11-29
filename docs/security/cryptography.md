@@ -4,7 +4,7 @@
 
 Choose and use cryptographic primitives correctly. This page explains what each primitive guarantees, how it fails, and which defaults to pick in 2026.
 
-Related pages: [Security foundations](foundations.md).
+Related pages: [Security foundations](foundations.md), [Secure protocols and PKI](protocols-and-pki.md), [Operating system security and isolation](os-and-isolation.md), [Enclaves and attestation](enclaves-and-attestation.md), [Platform and firmware security](platform-and-firmware.md).
 
 <details markdown="1">
 <summary>Contents</summary>
@@ -234,7 +234,7 @@ Revisit this table every year. Standards and deadlines move, as section 8 shows.
 
 <a id="ref-29"></a>[29] NIST, "Recommendation for Pair-Wise Key-Establishment Schemes Using Discrete Logarithm Cryptography," SP 800-56A Rev. 3. <https://csrc.nist.gov/pubs/sp/800/56/a/r3/final>
 
-<a id="ref-30"></a>[30] IETF, "The Transport Layer Security (TLS) Protocol Version 1.3," RFC 8446. <https://www.rfc-editor.org/rfc/rfc8446.html>
+<a id="ref-30"></a>[30] IETF, "The Transport Layer Security (TLS) Protocol Version 1.3," RFC 9846 (July 2026), which obsoletes RFC 8446. Section content cited on this page comes from RFC 8446. <https://www.rfc-editor.org/info/rfc9846> and <https://www.rfc-editor.org/rfc/rfc8446.html>
 
 <a id="ref-31"></a>[31] NIST, "Recommendation for Random Number Generation Using Deterministic Random Bit Generators" (SP 800-90A), "Recommendation for the Entropy Sources Used for Random Bit Generation" (SP 800-90B), and "Recommendation for Random Bit Generator (RBG) Constructions" (SP 800-90C). <https://csrc.nist.gov/pubs/sp/800/90/c/final>
 

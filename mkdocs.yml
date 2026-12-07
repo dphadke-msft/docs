@@ -47,16 +47,22 @@ nav:
           - Compose an agent workflow: ai/working-with-agents/compose.md
           - Run and steer an agent workflow: ai/working-with-agents/run-and-steer.md
       - Glossary: ai/glossary.md
-  - BMC:
-      - Start here: bmc/README.md
+  - Manageability:
+      - Manageability overview: bmc/README.md
       - DMTF specifications: bmc/DMTF-Specifications.md
       - MCTP: bmc/MCTP-Framework.md
       - SPDM: bmc/SPDM-Framework.md
       - PLDM: bmc/PLDM-Framework.md
       - Logging and dump: bmc/Logging-and-Dump-Framework.md
+      - Host and chassis state: bmc/host-and-chassis-state.md
       - Redfish:
           - Protocol and data model: bmc/redfish/README.md
           - OpenBMC implementation: bmc/redfish/implementations.md
+  - Observability:
+      - Systems observability: systems-observability/README.md
+      - Signals and correlation: systems-observability/signals.md
+      - Collection and telemetry pipelines: systems-observability/pipelines.md
+      - Investigate an unexpected host reset: systems-observability/host-reset.md
   - Security:
       - Security guide: security/README.md
       - Security foundations: security/foundations.md

@@ -36,9 +36,7 @@ Before you choose tools, write the questions you must be able to answer for one 
 - Why was it unsafe, or blocked?
 - Is the hardware healthy?
 
-Three kinds of signal answer them. *Metrics* are numbers sampled over time. *Traces* follow one request through the system. *Logs* are records of single events. Each answers different questions, so you need all three.
-
-Google's SRE book names four golden signals for monitoring: latency, traffic, errors, and saturation [[117]](#ref-117). They apply to a model server as they do to any service. Sections 19.2 and 19.3 show what each one means for an AI system.
+Use [signals and correlation](../systems-observability/signals.md) for the general model. The SRE golden signals [[117]](#ref-117) look different for inference: latency includes time to first token and the pace of generation, and saturation can show up in the KV cache or the request queue. Sections 19.2 and 19.3 show what to measure.
 
 ### 19.2 Latency and throughput definitions
 
@@ -60,12 +58,12 @@ Report percentiles, not averages (the SRE book discusses percentiles for service
 
 ### 19.3 Signals by layer
 
-Collect signals at each layer, and keep one identifier on every record so that you can join them.
+Correlate instrumented request spans and logs by trace or request ID. Join rack and hardware signals by asset and time window instead; see [cross-system correlation](../systems-observability/signals.md#join-evidence-without-inventing-order).
 
 | **Layer** | **Signals to collect** | **Example sources** |
 |----|----|----|
 | Accelerator and node | Utilization, board power, temperature, memory errors, driver error codes | DCGM fields `DCGM_FI_DEV_GPU_UTIL_RATIO`, `DCGM_FI_DEV_BOARD_POWER_WATTS`, `DCGM_FI_DEV_GPU_TEMP_CELSIUS`, `DCGM_FI_DEV_ECC_SBE_VOL_TOTAL`, `DCGM_FI_DEV_ECC_DBE_VOL_TOTAL`, and `DCGM_FI_DEV_XID_ERROR` [[120]](#ref-120) |
-| Rack and BMC | Power, temperature, energy, and cooling state from the management controller | Redfish `EnvironmentMetrics` properties `PowerWatts`, `TemperatureCelsius`, and `EnergykWh`. Redfish `TelemetryService` defines metric definitions, reports, and triggers [[122]](#ref-122) |
+| Rack and BMC | Power, temperature, energy, and cooling state from the management controller | Redfish `EnvironmentMetrics` properties `PowerWatts`, `TemperatureCelsius`, and `EnergykWh` [[122]](#ref-122). See [Redfish telemetry](../bmc/redfish/implementations.md#update-logs-telemetry-and-tasks) for how bmcweb exposes reports. |
 | Model server | Queue time, TTFT, TPOT, running and waiting requests, KV-cache use, end-to-end latency | vLLM metrics `vllm:request_queue_time_seconds`, `vllm:time_to_first_token_seconds`, `vllm:inter_token_latency_seconds`, `vllm:num_requests_running`, `vllm:num_requests_waiting`, `vllm:kv_cache_usage_perc`, and `vllm:e2e_request_latency_seconds` [[121]](#ref-121) |
 | Model and application | Input mix, refusal rate, output length, user corrections, sampled review results | The checks in section [12.6](quality-and-agents.md#126-measuring-and-controlling-quality) |
 | Agent | Steps per task, tool requests and results, approvals and denials, stop reason | Traces (section 19.4) and the logs described in section [15.3](security.md#153-applications-and-agents-prompt-injection-and-excessive-agency) |

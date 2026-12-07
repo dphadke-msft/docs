@@ -4,6 +4,8 @@ Living document.
 
 Read first: [Redfish protocol and data model](README.md). Related: [DMTF Specifications](../DMTF-Specifications.md#redfish) · [Logging and dump framework](../Logging-and-Dump-Framework.md).
 
+For interpreting state and reset evidence, see [Host and chassis state](../host-and-chassis-state.md). For off-controller collection and recovery, see [Collection and telemetry pipelines](../../systems-observability/pipelines.md).
+
 ## Contents
 
 - [Overview](#overview)

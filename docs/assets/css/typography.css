@@ -40,3 +40,12 @@ h1, h2, h3, h4, h5, h6 {
 	font-family: "Roboto Slab", ff-tisa-web-pro, Georgia, Arial, sans-serif;
 	font-weight: 700;
 }
+
+[role="main"] table {
+	border-collapse: collapse;
+}
+
+[role="main"] table > :is(thead, tbody, tfoot) > tr > :is(th, td) {
+	border: 1px solid var(--bs-border-color);
+	border-color: color-mix(in srgb, var(--bs-border-color) 75%, var(--bs-body-color));
+}

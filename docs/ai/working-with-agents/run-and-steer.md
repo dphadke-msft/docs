@@ -52,6 +52,8 @@ Check that the result still serves the original goal. In the example, hold the d
 
 With a $1.00 task cap and $0.95 already spent, a proposed review call reserved at $0.20 cannot start. Return the confirmed findings, mark the unresolved claims, and hand off rather than asking a second model to finish.
 
+**One escalation in the documentation review.** The link checker passes, but the first model cannot resolve which version of a source supports a material claim. If the route is allowed and the budget covers it, pass the reviewer only the claim, file and line, relevant excerpt and source revision, and the required verdict format. Don't pass the whole chat or give the reviewer publishing rights. Record the route reason, elapsed time, and billable usage, then apply the same acceptance rule as in the single-model baseline. If the reviewer still cannot resolve the claim, report it as unresolved rather than passing it on the strength of the link check.
+
 Framework hooks can enforce parts of this policy: see [OpenAI Agents SDK guardrails](https://openai.github.io/openai-agents-python/guardrails/), [Claude Agent SDK hooks](https://code.claude.com/docs/en/agent-sdk/hooks), and [ADK callbacks](https://adk.dev/callbacks/). Check when the callback runs and what it can block; none of these features sets a workflow budget by itself.
 
 ## References

@@ -18,6 +18,7 @@ Related pages: [AI fundamentals](basics.md), [History of AI](history.md), [Hardw
   - [12.6 Measuring and controlling quality](#126-measuring-and-controlling-quality)
 - [14. Agents, tools and context engineering](#14-agents-tools-and-context-engineering)
   - [14.1 The agent loop](#141-the-agent-loop)
+    - [Follow one lookup across three turns](#follow-one-lookup-across-three-turns)
   - [14.2 Tools and MCP](#142-tools-and-mcp)
   - [14.3 Context engineering and retrieval](#143-context-engineering-and-retrieval)
   - [14.4 Instructions, prompts and skills](#144-instructions-prompts-and-skills)
@@ -179,6 +180,19 @@ flowchart LR
     N -.->|"some APIs only"| X
 ```
 
+#### Follow one lookup across three turns
+
+On turn 1, the user asks where a timeout is configured. The agent searches the manual and returns a passage with its revision and section. On turn 2, the user asks whether the default applies to a different firmware revision. The model needs the follow-up, the earlier question, and enough evidence to know which manual each claim came from.
+
+| What the host can do on turn 2 | Stored or reused | What still matters |
+|---|---|---|
+| Resend the relevant history with the new question, as with Claude Messages and Gemini `generateContent` [[124]](#ref-124) [[125]](#ref-125) | The application owns the history it resends. If the stable prefix qualifies for caching, the provider can reuse its prefill work. | Send the right excerpts and current instructions. A cache hit can't restore a tool result that isn't in the effective input. |
+| Chain to a stored OpenAI Response with `previous_response_id`, or a Gemini Interaction with `previous_interaction_id` [[123]](#ref-123) [[125]](#ref-125) | A provider record supplies prior context. The app can send the new question and the ID instead of uploading the same transcript. | Less data on the wire doesn't necessarily mean fewer processed or billed tokens. Check what the API carries forward and resend current instructions where required. |
+
+By turn 3, suppose several earlier tool outputs are no longer relevant. Replace them with a compact record of which revisions were checked and what remains uncertain. Keep the required constraints and current source passage available separately. OpenAI and Claude offer API compaction; Google ADK can compact framework events. See [context engineering and retrieval](#143-context-engineering-and-retrieval) for the distinction.
+
+To debug a stale answer, inspect the **effective input**, not just the request body or cache-hit counter. Check the manual revision, the passage, and any summary that replaced older evidence. Use the [retention rules](security.md#156-serving-tenant-isolation-and-data-leakage) for stored history, cached context, and compacted records.
+
 ### 14.2 Tools and MCP
 
 *Tool calling* (function calling) defines what the model can request. The host supplies a tool name, description, and JSON Schema for the arguments. Structured decoding can constrain the request to that schema (section [6.6](basics.md#66-faster-decoding-disaggregated-serving-and-structured-output)). Valid syntax does not establish that the model chose the right manual or has permission to read it.
@@ -196,6 +210,8 @@ The *Model Context Protocol* (MCP) connects agent hosts to tool providers. In re
 **Compaction** changes what history is carried forward, rather than reusing computation for the same prefix. Compare [OpenAI Responses compaction](https://developers.openai.com/api/docs/guides/compaction), [Claude API compaction](https://platform.claude.com/docs/en/build-with-claude/compaction), and [Google ADK compaction](https://adk.dev/context/compaction/). Google's example is a framework feature, not a feature of every Gemini API call. Keep critical constraints and approvals outside the summary.
 
 **Document support is not always retrieval.** OpenAI [File Search](https://developers.openai.com/api/docs/guides/tools-file-search) and [Gemini File Search](https://aistudio.google.com/docs/file-search) manage retrieval from stored files. [Claude citations](https://platform.claude.com/docs/en/build-with-claude/citations) reference passages in documents you supply; citations alone are not a managed index. If you already know which document to send, compare direct inputs: [OpenAI](https://developers.openai.com/api/docs/guides/file-inputs), [Anthropic](https://platform.claude.com/docs/en/build-with-claude/pdf-support), and [Gemini](https://aistudio.google.com/docs/document-processing).
+
+In the timeout lookup, **retrieval** selects the passage for the requested revision; **citation** points the reader to that passage. Test them separately: give the search both current and obsolete manuals, check which revision it returns, then check whether the cited passage actually supports the answer. A valid citation to the wrong revision is still a failure.
 
 ### 14.4 Instructions, prompts and skills
 

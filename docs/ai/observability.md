@@ -90,6 +90,8 @@ Consider the manual-lookup agent from section [14.1](quality-and-agents.md#141-t
 
 A provider-hosted tool runs inside the model call, so the agent host records no `execute_tool` span for it. Look for the tool's call and result in the reply instead [[126]](#ref-126).
 
+Provider docs: [OpenAI Agents SDK tracing](https://openai.github.io/openai-agents-python/tracing/), [Claude Agent SDK cost tracking](https://code.claude.com/docs/en/agent-sdk/cost-tracking), and [Google ADK observability](https://adk.dev/observability/). Cost tracking is not a distributed trace. Add spans for steps the framework cannot see and [redact sensitive trace data](security.md#156-serving-tenant-isolation-and-data-leakage).
+
 Now use the trace to answer each question.
 
 - **Slow.** Find the longest span. If it is a `chat` span, compare queue time, TTFT, and TPOT. If it is `execute_tool`, the problem is the search, not the model.
@@ -100,14 +102,16 @@ Record identifiers, sizes, and outcomes on spans. Do not put full prompts, tool 
 
 ### 19.5 Cost and energy per request
 
-Section [16](hardware-and-scaling.md#16-cost-and-energy-per-token) explains how to estimate energy per token. This section covers the signals you need to do it.
+Section [16](hardware-and-scaling.md#16-cost-and-energy-per-token) explains how to estimate energy per token. For the cost comparison itself, see [hosted versus self-hosted costs](models.md#compare-hosted-and-self-hosted-costs).
 
 1. Record input, output, cached, and reasoning tokens for every request. OpenTelemetry defines separate token metrics for each, including reasoning output tokens [[119]](#ref-119). Reasoning tokens use decode capacity even when the user never sees them (section [13](basics.md#13-reasoning-models-and-test-time-compute)).
 2. Record energy for the node or rack over a fixed interval. Use the power signals in section 19.3.
 3. Divide as section 16 describes. State which tokens you counted, and say whether the energy includes idle time and cooling.
 4. Add the number of steps per task. An agent's cost is the sum over its steps.
 
-A request's share of energy is an estimate, because many requests share one batch. Report cost per completed task, not only per token, when you compare configurations.
+Provider usage fields are not always additive: a cached-input field can be a subset of total input, and reasoning tokens can already be included in output. Preserve those distinctions when normalizing metrics, and reconcile cost against billed usage rather than summing every field. Include hosted tools and retries where billed.
+
+A request's share of energy is an estimate, because many requests share one batch. Report cost per completed task, not only per token. If comparing workflows, also measure [cost per independently accepted task](working-with-agents/run-and-steer.md#route-models-by-task-not-by-a-global-ranking). Use the same evaluation across runs: [OpenAI evals](https://developers.openai.com/api/docs/guides/evals), [Anthropic test cases](https://platform.claude.com/docs/en/test-and-evaluate/develop-tests), and [ADK evaluation](https://adk.dev/evaluate/) describe different ways to organize it.
 
 ### 19.6 Service level objectives
 

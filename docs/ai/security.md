@@ -80,8 +80,9 @@ OWASP's LLM05, improper output handling, covers insufficient validation of model
 
 | **Control** | **What it stops** |
 |----|----|
-| The only tool is a read-only manual search | The agent has no way to write or send anything |
-| No tool can reach the network | Even if the model follows the instruction, no data can leave. This removes the third leg of the trifecta |
+| The only tool is a read-only manual search | The agent cannot write or send data through its tools |
+| No tool can reach the network | Blocks outbound requests from tools, not from a browser or other client that renders the reply |
+| The client renders the answer without fetching remote resources | Prevents untrusted output from causing automatic requests through the renderer. Disable remote images and previews by default, or allow only approved destinations. |
 | The host checks every tool request against an allow-list for the task | A request for an unlisted tool fails, whatever the model wants |
 | A person approves any action beyond lookup | Someone sees the request before it runs |
 | The host logs every tool request | The attempt is visible afterward, which limits the damage [[64]](#ref-64) |
@@ -98,6 +99,8 @@ The controls that do not depend on the model are:
 
 Guardrail models and content filters can flag problems, but they can miss them. Do not use them as the only barrier.
 
+Provider docs: [OpenAI agent safety](https://developers.openai.com/api/docs/guides/agent-builder-safety), [Anthropic prompt-injection guidance](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks), and [Google Cloud Model Armor](https://docs.cloud.google.com/model-armor/overview). Model Armor screens content; it is not a tool authorization layer.
+
 ### 15.4 Tools and MCP
 
 The Model Context Protocol (MCP) connects an agent host to tool servers (section [14.2](quality-and-agents.md#142-tools-and-mcp)). Revision 2026-07-28 says to treat descriptions of tool behavior, including annotations, as untrusted unless they come from a trusted server [[60]](#ref-60).
@@ -110,6 +113,8 @@ Authorization is optional for MCP servers. Implementations that support it must 
 Treat each tool server as a dependency. Keep an inventory of servers and versions, because OWASP lists supply chain as LLM03 [[81]](#ref-81). Give each server its own narrowly scoped credentials. Review a server's tool descriptions as carefully as you would review its code.
 
 **Provider-hosted tools.** Some tools run on the provider's side, not on your agent host [[126]](#ref-126) [[127]](#ref-127). Your sandbox does not cover them. A remote MCP connector also sends the request, and any credentials you give it, to a server that you do not run [[127]](#ref-127). Approve these tools like any other integration. OpenAI's MCP tool can require explicit approval for calls [[127]](#ref-127).
+
+Compare [OpenAI remote MCP](https://developers.openai.com/api/docs/guides/tools-connectors-mcp), [Anthropic's API MCP connector](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector), and [Google ADK MCP tools](https://adk.dev/tools-custom/mcp-tools/). ADK integration does not by itself mean the Gemini model endpoint calls the server. For approval in the application runtime, see [OpenAI Agents SDK human-in-the-loop](https://openai.github.io/openai-agents-python/human_in_the_loop/), [Claude Agent SDK permissions](https://code.claude.com/docs/en/agent-sdk/permissions), and [ADK tool confirmation](https://adk.dev/tools-custom/confirmation/). An approval mechanism is separate from downstream OAuth or IAM.
 
 ### 15.5 Sandboxing agent execution
 
@@ -139,6 +144,8 @@ Apply these rules:
 
 Test the sandbox with two attempts: read a file outside the workspace, and connect to a host that is not on the list. Both must fail.
 
+Provider docs: [Codex sandboxing](https://learn.chatgpt.com/docs/sandboxing), [Claude Code sandboxing](https://code.claude.com/docs/en/sandboxing), and [Google Cloud agent sandboxes](https://docs.cloud.google.com/gemini-enterprise-agent-platform/scale/sandbox). The first two govern coding-agent execution. A Google Cloud sandbox is a separate execution environment the agent calls. In each case, verify which process holds credentials and which paths and network destinations it can reach.
+
 ### 15.6 Serving: tenant isolation and data leakage
 
 A model server is a network service that parses untrusted requests. Run it in the same kind of sandbox as agent code (section [15.5](#155-sandboxing-agent-execution)). Require authentication, authorize each tenant, and rate-limit requests. These steps also address unbounded consumption (LLM10) [[81]](#ref-81).
@@ -146,6 +153,8 @@ A model server is a network service that parses untrusted requests. Run it in th
 **Shared caches.** Prefix caching reuses computed attention state across requests (section [6.5](basics.md#65-making-inference-cheaper)). Gu et al. audited API providers and found evidence of global cache sharing across users in seven providers. Timing differences can then create potential prompt-privacy leakage [[97]](#ref-97). Carlini and Nasr show that the timing of encrypted network traffic can reveal information about the content of language-model conversations [[98]](#ref-98). Scope caches to a tenant or trust domain, and do not share a prefix cache across mutually distrusting users.
 
 **Data in logs and context.** Prompts and responses can contain sensitive data [[95]](#ref-95). Decide what you log, who can read it, and how long you keep it. Apply the same policy to conversation history and to vector stores. Some provider APIs store conversation state by default (section [14.1](quality-and-agents.md#141-the-agent-loop)). Check the default for your API, and apply your retention rule to what the provider keeps [[123]](#ref-123) [[125]](#ref-125). Retrieval must apply the requesting user's permissions. OWASP lists vector and embedding weaknesses as LLM08 [[81]](#ref-81).
+
+Check retention for the exact endpoint and enabled features: [OpenAI API data controls](https://developers.openai.com/api/docs/guides/your-data), [Claude API retention](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention), and [Gemini API terms](https://aistudio.google.com/docs/terms) or [Google Cloud zero data retention](https://docs.cloud.google.com/gemini/platform/resources/zero-data-retention), as applicable. Separately, verify administrative boundaries using [OpenAI API RBAC](https://developers.openai.com/api/docs/guides/rbac), [Claude workspaces](https://platform.claude.com/docs/en/manage-claude/workspaces), and [Google Cloud IAM](https://docs.cloud.google.com/gemini-enterprise-agent-platform/machine-learning/general/access-control). These controls differ in what they isolate.
 
 **System prompts.** OWASP lists system prompt leakage as LLM07 [[81]](#ref-81). Do not treat a system prompt as a secret. Keep credentials and authorization rules out of it.
 

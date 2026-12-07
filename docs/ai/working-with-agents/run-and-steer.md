@@ -12,9 +12,9 @@ Related pages: [Working with agents](../working-with-agents.md), [Compose an age
 |---|---|---|
 | Instructions and tool descriptions on repeated calls | Keep shared rules short; scope repository rules and load skills, references, and tools only when needed. | Trace what was actually sent. Unused installed components are not necessarily free or necessarily loaded. |
 | Long diffs, logs, and tool outputs | Run deterministic checks once. Pass failures and source locations. Retrieve the surrounding excerpt only when needed. | Keep provenance and distinctions such as “not checked” versus “checked and passed.” Never drop evidence just to hit a token target. |
-| Old conversation turns | Save a checkpoint with the goal, constraints, findings, and open questions; summarize or discard stale history. | Confirm explicitly that approvals, required evidence, and unresolved work survived. Do not put credentials in the checkpoint. |
-| Recomputing a stable prefix | If the provider supports prompt caching, keep stable content before varying inputs. Measure actual cache hits and provider-specific prices [[153]](#ref-153). | A cache hit can reduce input cost or latency. It does not shorten the visible output, remove context limits, or grant permission to retain data. |
-| Long answers, retries, or extra reviewers | Use a compact output schema and a bounded retry policy. Call a reviewer only where it improves the result. | Report input, cached input, output, and reasoning tokens where exposed. Don't double-count provider fields that are subsets of other totals; use billed usage for spend. |
+| Old conversation turns | Save a checkpoint with the goal, constraints, findings, and open questions. Use [compaction](../quality-and-agents.md#143-context-engineering-and-retrieval) if old turns crowd out evidence. | Confirm that approvals, required evidence, and unresolved work survived. Do not put credentials in the checkpoint. |
+| Recomputing a stable prefix | Keep stable content before varying inputs if the provider supports [prefix caching](../quality-and-agents.md#141-the-agent-loop). | Measure actual hits and prices. Apply your [retention and isolation rules](../security.md#156-serving-tenant-isolation-and-data-leakage) even when caching is available. |
+| Long answers, retries, or extra reviewers | Use a compact output schema and a bounded retry policy. Call a reviewer only where it improves the result. | Follow [usage accounting](../observability.md#195-cost-and-energy-per-request) and reconcile the workflow's spend with billed usage. |
 
 See [observability](../observability.md#195-cost-and-energy-per-request) for counters and tracing. Measure the whole workflow, including subagents, repeated context, retries, paid tool calls, and final review.
 
@@ -23,6 +23,8 @@ See [observability](../observability.md#195-cost-and-energy-per-request) for cou
 For the [documentation review](compose.md#build-up-one-documentation-review), first run one model and the same link checker over the full diff. A routed variant can use a less expensive model to organize confirmed link failures and extract candidate claims. Route ambiguous or high-impact claims to a stronger model with the relevant evidence. High-confidence wording from a small model is not a release gate. Prefer observable signals such as a missing citation, conflicting sources, or a failed check.
 
 Compare configurations on the **same fixed set** of revisions with the same available evidence and acceptance rules. Include easy cases, ambiguous claims, and known misses. Don't compare the cheap stage's score against the reviewer stage's score: the reviewer sees a harder subset. A larger model or an additional agent is a change to test, not a guarantee of higher quality [[154]](#ref-154).
+
+For framework wiring, compare [OpenAI handoffs and models](https://openai.github.io/openai-agents-python/handoffs/), [Claude Agent SDK subagents](https://code.claude.com/docs/en/agent-sdk/subagents), and [Google ADK multi-agent systems](https://adk.dev/agents/multi-agents/). These are different patterns: transferring control isn't the same as delegating a scoped task and keeping the original owner. Use the [model selection guide](../models.md#112-trade-offs) to decide which models are eligible for either role.
 
 | Report | How to count it |
 |---|---|
@@ -50,8 +52,12 @@ Check that the result still serves the original goal. In the example, hold the d
 
 With a $1.00 task cap and $0.95 already spent, a proposed review call reserved at $0.20 cannot start. Return the confirmed findings, mark the unresolved claims, and hand off rather than asking a second model to finish.
 
+Framework hooks can enforce parts of this policy: see [OpenAI Agents SDK guardrails](https://openai.github.io/openai-agents-python/guardrails/), [Claude Agent SDK hooks](https://code.claude.com/docs/en/agent-sdk/hooks), and [ADK callbacks](https://adk.dev/callbacks/). Check when the callback runs and what it can block; none of these features sets a workflow budget by itself.
+
 ## References
 
-<a id="ref-153"></a>[153] OpenAI, "Prompt caching." <https://developers.openai.com/api/docs/guides/prompt-caching>
+<a id="ref-153"></a>
+
+For the former prompt-caching reference, see [the source in Quality and Agents](../quality-and-agents.md#ref-129).
 
 <a id="ref-154"></a>[154] Anthropic, "Building effective agents." <https://www.anthropic.com/research/building-effective-agents>

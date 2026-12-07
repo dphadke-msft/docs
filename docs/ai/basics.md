@@ -285,13 +285,19 @@ KV bytes per token = 2 × layers × KV heads × head dimension × bytes per elem
 
 For a 70B-class model with 80 layers, 8 KV heads, head width 128, and BF16 storage, that is `2 × 80 × 8 × 128 × 2 = 327,680 bytes` ≈ 0.33 MB per token. One 128K-token context needs ≈ 43 GB with grouped-query attention, compared with about 344 GB for full multi-head attention with 64 KV heads.
 
-Thirty-two concurrent users at 128K tokens each need about 1.4 TB of KV cache even with GQA. The weights fit once per replica; the cache grows with the tokens retained for users. When cache capacity limits concurrency, options include storing elements in fewer bits, allocating cache in pages (vLLM's PagedAttention), reusing common prefixes, or moving cache to CPU memory or SSD.
+**Size a replica before estimating speed.** Thirty-two concurrent 128K contexts need about 1.37 TB of KV cache even with GQA. Add 140 GB of BF16 weights once per replica, plus workspace and allocator overhead. The resulting footprint exceeds the 640 GB of aggregate HBM on eight 80 GB H100s. Even before overhead, the weights leave room for at most 11 such contexts. Per-device sharding and runtime overhead can reduce that number further.
+
+Next estimate the bytes read per decode step. If 11 requests share a weight read, and full attention reads each request's entire KV cache from HBM on every step, that's about 612 GB per step. At the example's aggregate peak bandwidth of 26.8 TB/s, memory alone would take about 23 ms, or at most about 44 tokens/s per request under those assumptions. This is not a measured result. Benchmark at the context lengths, concurrency, and latency target you expect to serve. The weights-only limit in [Appendix A](#appendix-a-worked-examples) does not account for that cache traffic.
+
+When cache capacity limits concurrency, options include lower-precision storage, paged allocation, sharing common prefixes, or moving cache to CPU memory or SSD.
 
 ### 6.3 Batching and arithmetic intensity
 
 *Batching* processes several sequences in one decode step. The server reads a weight once and uses it across the batch. With BF16 and batch size B, that gives about 2B FLOPs per 2 bytes of weights, or B FLOPs per byte. This ratio of work to data moved is *arithmetic intensity* (see the roofline model in section [9.1](hardware-and-scaling.md#91-the-roofline-model)).
 
 An H100 needs about 295 FLOPs per byte (989 TFLOP/s ÷ 3.35 TB/s) to saturate its arithmetic units. Counting weights alone suggests a batch in the hundreds. Each sequence also reads its own KV cache, so the actual requirement is higher. *Continuous batching* admits new sequences as others finish rather than waiting for the slowest request in a batch.
+
+This is scheduling inside the serving engine, not an [asynchronous Batch API](models.md#compare-hosted-and-self-hosted-costs) for submitting offline requests.
 
 ### 6.4 Sampling and decoding strategies
 
@@ -328,6 +334,8 @@ DistServe (Zhong et al., 2024) [[55]](#ref-55) reported higher *goodput*: more r
 
 *Structured (constrained) decoding* masks the next-token choices at each step so that the output must match a JSON Schema, regular expression, choice list, or grammar. It makes tool calls and machine-readable output parse reliably (section [14](quality-and-agents.md#14-agents-tools-and-context-engineering)). Valid structure does not prove that the content is correct or that the action is authorized.
 
+For provider API differences, see [structured output and tool arguments](quality-and-agents.md#142-tools-and-mcp).
+
 ## 7. Numerical precision
 
 Numerical precision sets a trade-off between bytes moved and information retained. Halving the bits per stored weight halves the bytes needed for those weights, apart from scaling metadata. Lower-precision formats can also run faster: on NVIDIA's Rubin GPU, peak dense FP8 throughput is roughly 4× BF16. That is a hardware peak, not a promise of 4× application speed. Check output quality when changing precision: rounding can change which token the model selects.
@@ -357,7 +365,7 @@ How should a server spend a fixed inference budget? Snell et al. (2024) [[58]](#
 
 Intermediate tokens count even if users never see them. OpenAI bills reasoning tokens as output tokens [[69]](#ref-69). They also occupy KV cache during generation and delay the final answer. A request can generate thousands of tokens to return a few hundred, reaching decode bandwidth limits (section [6.1](#61-prefill-and-decode)) or cache capacity limits (section [6.2](#62-the-kv-cache)) sooner.
 
-Some models expose a token budget; others expose an effort level. The controls differ, so measure tokens consumed and answer quality on the actual workload. A fluent reasoning chain can still be wrong (section [12.5](quality-and-agents.md#125-degradation-modes)); use a verifier or test where one is available.
+Some models expose a token budget; others expose an effort level. See [inference-time controls](quality-and-agents.md#124-inference-time-determinants-decoding-precision-and-the-serving-system) for the provider APIs. Measure tokens consumed and answer quality on the actual workload. A fluent reasoning chain can still be wrong (section [12.5](quality-and-agents.md#125-degradation-modes)); use a verifier or test where one is available.
 
 ## 17. Implications for platform and firmware engineering
 
@@ -394,6 +402,7 @@ To diagnose a slow request, first ask **where the time goes**. A long wait befor
 | Training state memory | 16 bytes per parameter (mixed precision AdamW), 70B | ≈ 1,120 GB before activations |
 | Inference weights | 70B in BF16 / FP8 | 140 GB / 70 GB |
 | Decode upper bound | 70B BF16 on 8 × H100 (26.8 TB/s), batch 1 | ≈ 190 tokens/s per sequence |
+| Decode upper bound including KV reads | Same replica, 11 sequences at 128K, shared weight read and full KV reads (section [6.2](#62-the-kv-cache)) | ≈ 44 tokens/s per sequence, before other overhead |
 | KV cache per token | 80 layers, 8 KV heads, head dim 128, BF16 | 327,680 bytes (≈ 0.33 MB) |
 | KV cache per 128K context | Same model, GQA / full MHA (64 heads) | ≈ 43 GB / ≈ 344 GB |
 | Roofline ridge point | H100 BF16 / Rubin FP8 dense | ≈ 295 / ≈ 911 FLOPs per byte |

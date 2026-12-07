@@ -12,6 +12,7 @@ Related pages: [AI fundamentals](basics.md), [History of AI](history.md), [Hardw
 - [11. Open-weight versus closed models](#11-open-weight-versus-closed-models)
   - [11.1 Closed, open-weight and open-source](#111-closed-open-weight-and-open-source)
   - [11.2 Trade-offs](#112-trade-offs)
+    - [Compare hosted and self-hosted costs](#compare-hosted-and-self-hosted-costs)
   - [11.3 What open weights mean for hardware](#113-what-open-weights-mean-for-hardware)
   - [11.4 Security and supply chain of model weights](#114-security-and-supply-chain-of-model-weights)
 - [Appendix C. Evaluation of frontier and open-weight models](#appendix-c-evaluation-of-frontier-and-open-weight-models)
@@ -62,6 +63,25 @@ Few large models meet this standard. Ai2's OLMo and EleutherAI's Pythia are exam
 | Supply-chain risk | Rely on the provider's controls | Verify artifact provenance, choose safe loaders and test for unexpected behavior |
 
 Use a closed API when you need frontier capability without running a serving stack. Consider self-hosting when data must stay inside a boundary, you need a fixed, auditable checkpoint, or you need to modify the model. At scale, compare cost and latency on your own workload. You can use both: a hosted model for open-ended work and a smaller local model for sensitive or high-volume tasks.
+
+#### Compare hosted and self-hosted costs
+
+Measure both options on the same input/output mix, quality threshold, and latency target. Divide the full cost of operating the replica over a representative interval by the number of tasks it completes to that standard. For a planning estimate, divide hourly cost by average qualifying throughput:
+
+```text
+Self-hosted cost per million tokens =
+    hourly serving cost × 1,000,000
+    ──────────────────────────────
+    average tokens served per hour
+```
+
+Include idle capacity, hosts, networking, cooling, and operations in the hourly cost where applicable. Use throughput averaged over the paid interval, not peak throughput. Don't apply another utilization factor to an already averaged measurement.
+
+For example, at $6 per hour and an average of 2,000 tokens/s, a replica serves 7.2 million tokens per hour, or about $0.83 per million. If an API costs $3 per million for the **same token mix**, the break-even point is 2 million tokens per hour (about 556 tokens/s). These numbers are illustrative. Start with the price examples in [Appendix C](#appendix-c-evaluation-of-frontier-and-open-weight-models), then price your input, cached input, output, reasoning, and paid tool use using the provider's billing rules.
+
+For offline workloads, compare the [OpenAI Batch API](https://developers.openai.com/api/docs/guides/batch), [Anthropic Message Batches](https://platform.claude.com/docs/en/build-with-claude/batch-processing), and [Gemini Batch API](https://aistudio.google.com/docs/batch-api). Check turnaround and eligible operations as well as price. These APIs queue complete requests; they aren't the model server's [decode batching](basics.md#63-batching-and-arithmetic-intensity).
+
+Before choosing a hosted API, compare its [conversation state and caching](quality-and-agents.md#141-the-agent-loop), [tool permissions](security.md#154-tools-and-mcp), [retention and isolation](security.md#156-serving-tenant-isolation-and-data-leakage), and [usage accounting](observability.md#195-cost-and-energy-per-request). For multi-model work, measure [cost per accepted task](working-with-agents/run-and-steer.md#route-models-by-task-not-by-a-global-ranking), not just cost per call.
 
 ### 11.3 What open weights mean for hardware
 

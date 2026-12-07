@@ -234,7 +234,7 @@ Energy per query and energy per token answer different questions. A longer answe
 
 Longer prompts add prefill work. Longer answers add decode steps, including [reasoning tokens](basics.md#13-reasoning-models-and-test-time-compute) the user never sees. An [agent](quality-and-agents.md#14-agents-tools-and-context-engineering) can repeat both phases several times per task. Batching spreads the cost of reading weights across requests, so two systems serving the same model can use different amounts of energy per token.
 
-For a deployed service, divide energy consumed over a representative interval by the number of tokens served in that interval. State whether you count input tokens, output tokens, or both. For cost, also account for hardware, networking, cooling, spare capacity, and facilities.
+For a deployed service, divide energy consumed over a representative interval by the number of tokens served in that interval. State whether you count input tokens, output tokens, or both. For dollar cost, use the [hosted versus self-hosted break-even example](models.md#compare-hosted-and-self-hosted-costs).
 
 Compare configurations at the same answer quality and latency target. [Batching](basics.md#63-batching-and-arithmetic-intensity) and [caching](basics.md#65-making-inference-cheaper) can reduce repeated work. [Quantization](basics.md#7-numerical-precision) and [distillation](basics.md#56-synthetic-data-and-distillation) reduce the bytes needed for model weights. [Speculative decoding and disaggregated serving](basics.md#66-faster-decoding-disaggregated-serving-and-structured-output) change how the work runs. Use [platform telemetry](observability.md#195-cost-and-energy-per-request) to see whether a change saves energy on your workload.
 

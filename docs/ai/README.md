@@ -9,4 +9,4 @@ The other chapters answer six practical questions:
 - [Model quality and agents](quality-and-agents.md): Did the wrong answer come from the model, the context, or a tool?
 - [Securing AI systems](security.md): Where can an attacker get in, and which controls still work when the model is fooled?
 - [Observing AI systems](observability.md): Which signals explain why a request was slow, wrong, expensive, or unsafe?
-- [Working with agents](working-with-agents.md): How do you write prompts, instructions, and skills that an agent follows?
+- [Working with agents](working-with-agents.md): When is a prompt enough? How do you compose, measure, and steer a reusable workflow?

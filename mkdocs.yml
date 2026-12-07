@@ -42,7 +42,10 @@ nav:
       - Quality and agents: ai/quality-and-agents.md
       - Securing AI systems: ai/security.md
       - Observing AI systems: ai/observability.md
-      - Working with agents: ai/working-with-agents.md
+      - Working with agents:
+          - Working with agents overview: ai/working-with-agents.md
+          - Compose an agent workflow: ai/working-with-agents/compose.md
+          - Run and steer an agent workflow: ai/working-with-agents/run-and-steer.md
       - Glossary: ai/glossary.md
   - BMC:
       - Start here: bmc/README.md
@@ -71,5 +74,7 @@ nav:
       - Enclaves and attestation: security/enclaves-and-attestation.md
       - Platform and firmware security: security/platform-and-firmware.md
 validation:
+  nav:
+    omitted_files: warn
   links:
     anchors: warn

@@ -73,10 +73,10 @@ The model server does not run your code or tools. Section [14.1](quality-and-age
 | [History of AI](history.md) | Read optional background on how methods, data, and hardware led to today's models (section 2). |
 | [Hardware and scaling](hardware-and-scaling.md) | Size a system, find its bottleneck, and estimate what it costs to serve a request (8–10 and 16). |
 | [Models](models.md) | Decide what to host yourself and what to buy as a service (11); use [Appendix C](models.md#appendix-c-evaluation-of-frontier-and-open-weight-models) to build a shortlist. |
-| [Quality and agents](quality-and-agents.md) | Diagnose a wrong answer, evaluate an application, or design a tool-using workflow (12 and 14). |
+| [Quality and agents](quality-and-agents.md) | Diagnose a wrong answer, evaluate an application, or understand the agent loop (12 and 14). |
 | [Securing AI systems](security.md) | Find the attack paths from prompt to accelerator, and evaluate sandboxing, isolation, and attestation (15). |
 | [Observing AI systems](observability.md) | Collect the signals that explain why a request was slow, wrong, expensive, or unsafe (19). |
-| [Working with agents](working-with-agents.md) | Write prompts, instructions, and skills that an agent can follow, and test them ([Appendix D](working-with-agents.md#appendix-d-writing-effective-prompts-instructions-and-skills)). |
+| [Working with agents](working-with-agents.md) | Choose which components to use, assemble a workflow, and measure and steer it. [Appendix D](working-with-agents.md#appendix-d-writing-effective-prompts-instructions-and-skills) covers writing and testing prompts, instructions, and skills. |
 
 Return to [platform and firmware implications](#17-implications-for-platform-and-firmware-engineering) and the [conclusion](#18-conclusion) to connect those decisions to the rack. Then read [section 19](observability.md#19-observability-for-ai-systems) to learn which signals prove those decisions worked.
 

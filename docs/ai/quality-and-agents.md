@@ -191,19 +191,13 @@ The *Model Context Protocol* (MCP) connects agent hosts to tool providers. In re
 
 ### 14.4 Instructions, prompts and skills
 
-Three kinds of text reach the model before it acts. Each one is context, so each costs tokens and competes for attention (section [12.3](#123-input-time-determinants-prompt-and-context)).
-
-- A *prompt* is the request for this task: the goal, the inputs, and the form of the answer.
-- *Instructions* apply across tasks. A system prompt is one example. Another is a file in a repository that tells an agent how to build and test the project. Hosts often load instructions on every request. GitHub Copilot, for example, reads its repository-wide instructions file on each chat or agent request [[79]](#ref-79). The open `AGENTS.md` format gives agents a predictable place for build steps, tests, and conventions [[77]](#ref-77).
-- A *skill* is a folder that contains a `SKILL.md` file and, optionally, scripts and reference files [[75]](#ref-75). At startup, the host loads only each skill's name and description, about 100 tokens per skill according to the specification. The model reads the full `SKILL.md` when a task matches the description. It opens other files only when it needs them. This *progressive disclosure* lets an agent hold many skills without paying for all of them in every request.
-
-The three differ in when the text enters the context and who decides. The agent host reads the instruction files and builds all three into the request. The model server never reads your repository. Instructions are usually always present. The model chooses a skill from its description. A tool result arrives only when the model requests the tool. When an agent behaves unexpectedly, check which of these entered the context before you change the model or rewrite the prompt.
-
-Instructions guide the model but do not enforce anything. A model can ignore a rule. A skill can list tools as pre-approved, but the specification marks that field experimental, and the host decides what actually runs. Enforce limits in the host (section [15.3](security.md#153-applications-and-agents-prompt-injection-and-excessive-agency)). For how to write each kind of text, see [Appendix D](working-with-agents.md#appendix-d-writing-effective-prompts-instructions-and-skills).
+Prompts carry the current task, instructions carry scoped rules, and skills carry reusable procedures. What matters for any step in the loop is what the host actually put in the model's context (section [12.3](#123-input-time-determinants-prompt-and-context)). Check that before changing the model or rewriting a prompt. See [Compose an agent workflow](working-with-agents/compose.md#what-goes-where) for activation and loading, and [Appendix D](working-with-agents.md#appendix-d-writing-effective-prompts-instructions-and-skills) for writing and testing these components.
 
 ### 14.5 Limits, permissions and checkpoints
 
 Keep the host’s permissions independent of retrieved text (section [15.3](security.md#153-applications-and-agents-prompt-injection-and-excessive-agency) works through this lookup). For longer workflows, verify results at checkpoints before passing them to the next step. To diagnose a change in behavior, compare those intermediate results with a baseline (section [12.5](#125-degradation-modes)).
+
+For decisions beyond the loop, such as routing work to another model or stopping at a shared budget, see [Run and steer an agent workflow](working-with-agents/run-and-steer.md#steer-with-checks-and-budgets).
 
 ## References
 
@@ -224,12 +218,6 @@ Keep the host’s permissions independent of retrieved text (section [15.3](secu
 <a id="ref-61"></a>[61] Anthropic, "Effective context engineering for AI agents," 2025. <https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents>
 
 <a id="ref-62"></a>[62] Lewis et al., "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks," 2020. <https://arxiv.org/abs/2005.11401>
-
-<a id="ref-75"></a>[75] Agent Skills, "Specification." <https://agentskills.io/specification>
-
-<a id="ref-77"></a>[77] "AGENTS.md: a simple, open format for guiding coding agents." <https://agents.md>
-
-<a id="ref-79"></a>[79] Harrison, "5 tips for writing better custom instructions for Copilot," GitHub Blog, September 2025 (updated June 2026). <https://github.blog/ai-and-ml/github-copilot/5-tips-for-writing-better-custom-instructions-for-copilot/>
 
 <a id="ref-123"></a>[123] OpenAI, "Conversation state," API guide. <https://developers.openai.com/api/docs/guides/conversation-state>
 

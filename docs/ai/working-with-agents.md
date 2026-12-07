@@ -1,8 +1,8 @@
 # Working with Agents
 
-*Last updated: November 27, 2026.*
+*Last updated: December 7, 2026.*
 
-Write the text an agent reads before it acts, and test whether it works.
+Choose how to give an agent a task, turn repeated work into a workflow, and test whether the result improves.
 
 Related pages: [AI fundamentals](basics.md), [History of AI](history.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Quality and agents](quality-and-agents.md), [Securing AI systems](security.md), [Observing AI systems](observability.md), [Glossary](glossary.md).
 
@@ -20,9 +20,21 @@ Related pages: [AI fundamentals](basics.md), [History of AI](history.md), [Hardw
 
 </details>
 
+Use the smallest component that solves the problem:
+
+| If you need… | Use… |
+|---|---|
+| An answer or action for this request | A task prompt |
+| A rule that applies across tasks or files | Scoped instructions |
+| A procedure the agent should reuse | A skill |
+| A distinct role with its own brief, context, or tool permissions | A configured agent |
+| A way to install and update a set of components together | A plugin |
+
+[Compose an agent workflow](working-with-agents/compose.md) follows one documentation review from a prompt to a reusable workflow and explains who calls and authorizes MCP tools. [Run and steer an agent workflow](working-with-agents/run-and-steer.md) uses the same example to compare models, reduce token cost, and decide when to retry, escalate, or stop.
+
 ## Appendix D. Writing effective prompts, instructions and skills
 
-This appendix is a how-to guide. It assumes you know what prompts, instructions, and skills are and how they reach the model (section [14.4](quality-and-agents.md#144-instructions-prompts-and-skills)). The advice applies to any agent. Where the sources name a vendor or a model, the text says so. File names and loading rules differ between products, so check your product's documentation for where each file goes.
+This appendix explains how to write and test the individual components. Read [What goes where](working-with-agents/compose.md#what-goes-where) if you are deciding which component to use. Check your host's documentation for file names, loading rules, and precedence.
 
 ### D.1 Define what good looks like
 
@@ -65,7 +77,7 @@ Repository instructions tell an agent what it cannot infer from the code. GitHub
 Use these rules:
 
 - **Write exact commands.** The `AGENTS.md` examples list setup, test, and code-style commands directly [[77]](#ref-77). GitHub's sample prompt for generating a file asks for commands that were validated by running them [[76]](#ref-76).
-- **Keep the file short and general.** GitHub's sample prompt limits the file to two pages and asks that it not be specific to one task [[76]](#ref-76). The host loads the file on every request, so each line costs tokens every time (section [14.4](quality-and-agents.md#144-instructions-prompts-and-skills)). Delete a line if the agent gets the behavior right without it.
+- **Keep the file short and general.** GitHub's sample prompt limits the file to two pages and asks that it not be specific to one task [[76]](#ref-76). Instructions add tokens to each model request that includes them. Inspect what your host sends, and delete a line if the agent gets the behavior right without it.
 - **Scope rules to the files they govern.** GitHub supports path-specific instruction files in addition to a repository-wide file. For `AGENTS.md`, the nearest file in the directory tree takes precedence [[76]](#ref-76).
 - **Prefer scripts to prose.** GitHub's example guidelines include "use scripts to perform actions when available" [[79]](#ref-79). For a rule that a linter already enforces, name the lint command instead of restating the rule.
 - **Ship an imperfect file and revise it.** GitHub's advice is that an imperfect file delivers more than none, and that the file should change over time like documentation [[79]](#ref-79).
@@ -114,7 +126,7 @@ Treat each edit as a change that needs a regression test.
 | **Symptom** | **Likely cause** | **Fix** |
 |----|----|----|
 | The agent ignores a rule | The rule is buried in a long file, or two rules conflict | Shorten the file, state the rule as an exact command, and scope it to the files it governs [[76]](#ref-76) |
-| A skill never activates | The description lacks the trigger terms a user would write | Rewrite the description to say what the skill does and when to use it [[74]](#ref-74) |
+| A skill never activates | The host did not discover it, or it was discovered but not selected | Check that it is enabled, discovered, selected, and loaded in that order. Rewrite its description only if selection is the problem [[74]](#ref-74). See [the workflow example](working-with-agents/compose.md#build-up-one-documentation-review). |
 | A skill activates on the wrong task | The description is too broad | Narrow it with specific contexts and terms [[74]](#ref-74) |
 | The agent reads only part of a reference | References are nested, or the file is long | Link every reference from `SKILL.md` and add a table of contents [[74]](#ref-74) |
 | Output format varies between runs | The prompt describes the format but shows none | Add a template or three to five examples [[74]](#ref-74) [[78]](#ref-78) |

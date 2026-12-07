@@ -4,7 +4,7 @@
 
 Follow a prompt from text to tokens to an answer, and see what the accelerator must compute, move, and store along the way.
 
-Related pages: [History of AI](history.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Quality and agents](quality-and-agents.md), [Securing AI systems](security.md), [Observing AI systems](observability.md), [Working with agents](working-with-agents.md), [Glossary](glossary.md).
+Related pages: [History of AI](history.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Serving and post-training](serving-and-post-training.md), [Quality and agents](quality-and-agents.md), [Securing AI systems](security.md), [Observing AI systems](observability.md), [Working with agents](working-with-agents.md), [Glossary](glossary.md).
 
 <details markdown="1">
 <summary>Contents</summary>

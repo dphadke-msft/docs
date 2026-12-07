@@ -4,7 +4,7 @@
 
 Learn how Linux limits what a process can do, how the controls combine, and where each boundary stops.
 
-Related pages: [Security foundations](foundations.md), [Applied cryptography](cryptography.md), [Cryptography performance](crypto-performance.md), [Cryptography libraries and the kernel crypto framework](crypto-stacks.md), [Secure protocols and PKI](protocols-and-pki.md), [Enclaves and attestation](enclaves-and-attestation.md), [Platform and firmware security](platform-and-firmware.md), [Linux Security Modules](lsm/README.md).
+Related pages: [Security foundations](foundations.md), [Applied cryptography](cryptography.md), [Cryptography libraries and the kernel crypto framework](crypto-stacks.md), [Cryptography performance](crypto-performance.md), [Secure protocols and PKI](protocols-and-pki.md), [Web and API security](web-and-api-security.md), [Application security and software supply chain](software-supply-chain.md), [Network hardening and vulnerability management](network-and-vuln-management.md), [Enclaves and attestation](enclaves-and-attestation.md), [Platform and firmware security](platform-and-firmware.md), [Security glossary](glossary.md), [Linux Security Modules](lsm/README.md).
 
 <details markdown="1">
 <summary>Contents</summary>
@@ -146,6 +146,8 @@ Mitigations make a bug harder to exploit. They do not remove the bug. The kernel
 
 Availability depends on the architecture, the kernel configuration, and the deployment. Check that your build enables them.
 
+In C and C++ codebases, pair runtime mitigations with compile-time sanitizers (**AddressSanitizer**, **UndefinedBehaviorSanitizer**) and coverage-guided fuzzing (**libFuzzer**) in CI to find memory-safety and undefined-behavior bugs before release [[436]](#ref-436). See [Application security and software supply chain](software-supply-chain.md#2-memory-safety-testing-and-fuzzing).
+
 Most of the bugs that these mitigations target come from memory-unsafe languages. Chromium reports that about 70% of its high-severity security bugs were memory-safety problems, in its analysis of high and critical Stable-channel bugs since 2015 [[65]](#ref-65). That figure is specific to its data and not a rule for every code base. CISA and NSA, together with others, urge software makers to publish roadmaps for moving to memory-safe languages [[66]](#ref-66).
 
 ## 8. Boot-time and storage integrity
@@ -219,3 +221,5 @@ An operating system is only as trustworthy as the code that loaded it. Two Linux
 <a id="ref-67"></a>[67] U-Boot documentation, "Verified Boot: FIT signature verification." <https://docs.u-boot.org/en/latest/usage/fit/signature.html>
 
 <a id="ref-68"></a>[68] Linux kernel documentation, "dm-verity." <https://docs.kernel.org/admin-guide/device-mapper/verity.html>
+
+<a id="ref-436"></a>[436] LLVM / Clang documentation, "AddressSanitizer," "UndefinedBehaviorSanitizer," and "libFuzzer." <https://clang.llvm.org/docs/AddressSanitizer.html>, <https://clang.llvm.org/docs/UndefinedBehaviorSanitizer.html>, and <https://llvm.org/docs/LibFuzzer.html>

@@ -4,7 +4,7 @@
 
 Find the attack paths through an AI stack, from the prompt to the accelerator, and choose controls that still work when the model is fooled.
 
-Related pages: [AI fundamentals](basics.md), [History of AI](history.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Quality and agents](quality-and-agents.md), [Observing AI systems](observability.md), [Working with agents](working-with-agents.md), [Glossary](glossary.md).
+Related pages: [AI fundamentals](basics.md), [History of AI](history.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Serving and post-training](serving-and-post-training.md), [Quality and agents](quality-and-agents.md), [Observing AI systems](observability.md), [Working with agents](working-with-agents.md), [Glossary](glossary.md).
 
 <details markdown="1">
 <summary>Contents</summary>
@@ -158,7 +158,15 @@ A model server is a network service that parses untrusted requests. Run it in th
 
 **Data in logs and context.** Prompts and responses can contain sensitive data [[95]](#ref-95). Decide what you log, who can read it, and how long you keep it. Apply the same policy to conversation history and to vector stores. Some provider APIs store conversation state by default (section [14.1](quality-and-agents.md#141-the-agent-loop)). Check the default for your API, and apply your retention rule to what the provider keeps [[123]](#ref-123) [[125]](#ref-125). Retrieval must apply the requesting user's permissions. OWASP lists vector and embedding weaknesses as LLM08 [[81]](#ref-81).
 
-Check retention for the exact endpoint and enabled features: [OpenAI API data controls](https://developers.openai.com/api/docs/guides/your-data), [Claude API retention](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention), and [Gemini API terms](https://aistudio.google.com/docs/terms) or [Google Cloud zero data retention](https://docs.cloud.google.com/gemini/platform/resources/zero-data-retention), as applicable. Separately, verify administrative boundaries using [OpenAI API RBAC](https://developers.openai.com/api/docs/guides/rbac), [Claude workspaces](https://platform.claude.com/docs/en/manage-claude/workspaces), and [Google Cloud IAM](https://docs.cloud.google.com/gemini-enterprise-agent-platform/machine-learning/general/access-control). These controls differ in what they isolate.
+Check retention and administrative boundaries for the exact endpoint and enabled features:
+
+| **Provider** | **Default retention & training** | **What Zero Data Retention (ZDR) changes** | **Carve-outs that still persist data** |
+|---|---|---|---|
+| [OpenAI API](https://developers.openai.com/api/docs/guides/your-data) | API inputs/outputs aren't used for training by default; abuse-monitoring logs retain content up to 30 days | Org/project ZDR (by approval) disables prompt/response storage and forces `store=false` on `/v1/responses` and `/v1/chat/completions` | ZDR-ineligible endpoints, uploaded files, batch files, and Modified Abuse Monitoring paths; isolate admin scope via [OpenAI RBAC](https://developers.openai.com/api/docs/guides/rbac) |
+| [Claude API](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention) | API inputs/outputs aren't used for training; covered models retain abuse/safety logs up to 30 days | Legacy ZDR applies **per organization** (does not cascade to new orgs) and rejects browser CORS requests | Workbench/Console, Message Batches (29-day output storage), Managed Agents, and files; isolate org/project access via [Claude workspaces](https://platform.claude.com/docs/en/manage-claude/workspaces) |
+| [Gemini API](https://aistudio.google.com/docs/terms) / [Google Cloud ZDR](https://docs.cloud.google.com/gemini/platform/resources/zero-data-retention) | Depends on paid vs. unpaid Gemini Developer API tier vs. Google Cloud Vertex AI enterprise terms | Cloud ZDR disables abuse-monitoring prompt persistence on covered endpoints | Files API uploads, explicit caches, and batch/managed agent state; isolate projects via [Google Cloud IAM](https://docs.cloud.google.com/gemini-enterprise-agent-platform/machine-learning/general/access-control) |
+
+These controls differ in what they isolate.
 
 Trace data by artifact, not by product label. A conversation record, explicit cache, uploaded document, tool result, and trace can have different owners and lifetimes. Disabling server-side conversation storage is not a deletion request for uploaded files, and it does not change your own log retention. For each artifact, record who can read it, when it expires, and how to verify deletion where required.
 

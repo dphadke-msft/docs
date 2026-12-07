@@ -6,7 +6,7 @@ Learn where cryptographic code lives on a Linux system, how the kernel crypto fr
 
 Read first: [Applied cryptography](cryptography.md#4-symmetric-encryption) for the distinction between ciphers, modes, and authentication.
 
-Related pages: [Security foundations](foundations.md), [Applied cryptography](cryptography.md), [Cryptography performance](crypto-performance.md), [Secure protocols and PKI](protocols-and-pki.md), [Operating system security and isolation](os-and-isolation.md), [Enclaves and attestation](enclaves-and-attestation.md), [Platform and firmware security](platform-and-firmware.md).
+Related pages: [Security foundations](foundations.md), [Applied cryptography](cryptography.md), [Cryptography performance](crypto-performance.md), [Secure protocols and PKI](protocols-and-pki.md), [Web and API security](web-and-api-security.md), [Application security and software supply chain](software-supply-chain.md), [Operating system security and isolation](os-and-isolation.md), [Network hardening and vulnerability management](network-and-vuln-management.md), [Enclaves and attestation](enclaves-and-attestation.md), [Platform and firmware security](platform-and-firmware.md), [Security glossary](glossary.md).
 
 <details markdown="1">
 <summary>Contents</summary>

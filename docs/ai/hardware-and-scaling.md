@@ -4,7 +4,7 @@
 
 Connect the work a model does to accelerator limits, rack design, and energy per request.
 
-Related pages: [AI fundamentals](basics.md), [History of AI](history.md), [Models](models.md), [Quality and agents](quality-and-agents.md), [Securing AI systems](security.md), [Observing AI systems](observability.md), [Working with agents](working-with-agents.md), [Glossary](glossary.md).
+Related pages: [AI fundamentals](basics.md), [History of AI](history.md), [Models](models.md), [Serving and post-training](serving-and-post-training.md), [Quality and agents](quality-and-agents.md), [Securing AI systems](security.md), [Observing AI systems](observability.md), [Working with agents](working-with-agents.md), [Glossary](glossary.md).
 
 <details markdown="1">
 <summary>Contents</summary>

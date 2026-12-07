@@ -34,7 +34,7 @@ This page describes the shared model: who produces logs and dumps, how they are 
 
 ## Standards and scope
 
-This page covers what the controller produces and exposes. For collection outside the BMC, see [Collection and telemetry pipelines](../systems-observability/pipelines.md). For interpreting a reset across sources, see [Host and chassis state](host-and-chassis-state.md) and the [unexpected host reset walkthrough](../systems-observability/host-reset.md).
+This page covers what the controller produces and exposes. For collection outside the BMC, see [Collection and telemetry pipelines](../systems-observability/pipelines.md). For interpreting a reset across sources, see [Host and chassis state](host-and-chassis-state.md) and the [unexpected host reset walkthrough](../systems-observability/host-reset.md). For CPER decoding and hardware RAS tiers, see [Hardware RAS and crashdump](ras-and-crashdump.md).
 
 | Document | Role |
 |:--|:--|

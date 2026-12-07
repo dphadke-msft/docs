@@ -4,7 +4,7 @@
 
 Learn how a server platform establishes trust from the first instruction it runs, how firmware gets updated safely, and where the baseboard management controller (BMC) fits.
 
-Related pages: [Security foundations](foundations.md), [Applied cryptography](cryptography.md), [Cryptography performance](crypto-performance.md), [Cryptography libraries and the kernel crypto framework](crypto-stacks.md), [Secure protocols and PKI](protocols-and-pki.md), [Operating system security and isolation](os-and-isolation.md), [Enclaves and attestation](enclaves-and-attestation.md).
+Related pages: [Security foundations](foundations.md), [Applied cryptography](cryptography.md), [Cryptography libraries and the kernel crypto framework](crypto-stacks.md), [Cryptography performance](crypto-performance.md), [Secure protocols and PKI](protocols-and-pki.md), [Web and API security](web-and-api-security.md), [Application security and software supply chain](software-supply-chain.md), [Operating system security and isolation](os-and-isolation.md), [Network hardening and vulnerability management](network-and-vuln-management.md), [Enclaves and attestation](enclaves-and-attestation.md), [Security glossary](glossary.md).
 
 <details markdown="1">
 <summary>Contents</summary>
@@ -131,7 +131,7 @@ References [67] and [68] are shared with [Operating system security and isolatio
 
 <a id="ref-68"></a>[68] Linux kernel documentation, "dm-verity." <https://docs.kernel.org/admin-guide/device-mapper/verity.html>
 
-<a id="ref-104"></a>[104] DMTF, "Security Protocol and Data Model (SPDM) Specification," DSP0274. <https://www.dmtf.org/sites/default/files/standards/documents/DSP0274_1.2.0.pdf>
+<a id="ref-104"></a>[104] DMTF, "Security Protocol and Data Model (SPDM) Specification," DSP0274, version 1.4.1. <https://www.dmtf.org/sites/default/files/standards/documents/DSP0274_1.4.1.pdf>
 
 <a id="ref-113"></a>[113] NIST National Vulnerability Database, "CVE-2019-6260." <https://nvd.nist.gov/vuln/detail/CVE-2019-6260>
 
@@ -159,10 +159,10 @@ References [67] and [68] are shared with [Operating system security and isolatio
 
 <a id="ref-125"></a>[125] IETF Datatracker, "draft-ietf-suit-manifest." <https://datatracker.ietf.org/doc/draft-ietf-suit-manifest/>
 
-<a id="ref-126"></a>[126] DMTF, "Platform Level Data Model (PLDM) for Firmware Update Specification," DSP0267, version 1.3. <https://www.dmtf.org/sites/default/files/standards/documents/DSP0267_1.3.pdf>
+<a id="ref-126"></a>[126] DMTF, "Platform Level Data Model (PLDM) for Firmware Update Specification," DSP0267, version 1.3.0. <https://www.dmtf.org/sites/default/files/standards/documents/DSP0267_1.3.0.pdf>
 
 <a id="ref-127"></a>[127] CISA, "CISA and NSA Release Joint Guidance on Hardening Baseboard Management Controllers (BMCs)," June 14, 2023. <https://www.cisa.gov/news-events/alerts/2023/06/14/cisa-and-nsa-release-joint-guidance-hardening-baseboard-management-controllers-bmcs>
 
-<a id="ref-128"></a>[128] DMTF, "Redfish Specification," DSP0266, version 1.24. <https://www.dmtf.org/sites/default/files/standards/documents/DSP0266_1.24.0.pdf>
+<a id="ref-128"></a>[128] DMTF, "Redfish Specification," DSP0266, version 1.25.0. <https://www.dmtf.org/sites/default/files/standards/documents/DSP0266_1.25.0.pdf>
 
 <a id="ref-129"></a>[129] OpenBMC, "Network security considerations." <https://github.com/openbmc/docs/blob/master/security/network-security-considerations.md>

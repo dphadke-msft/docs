@@ -4,7 +4,7 @@
 
 Learn how TLS, certificates, SSH, and the OAuth family establish identity and protect data in transit, and where each one fails.
 
-Related pages: [Security foundations](foundations.md), [Applied cryptography](cryptography.md), [Cryptography performance](crypto-performance.md), [Cryptography libraries and the kernel crypto framework](crypto-stacks.md), [Operating system security and isolation](os-and-isolation.md), [Enclaves and attestation](enclaves-and-attestation.md), [Platform and firmware security](platform-and-firmware.md).
+Related pages: [Security foundations](foundations.md), [Applied cryptography](cryptography.md), [Cryptography libraries and the kernel crypto framework](crypto-stacks.md), [Cryptography performance](crypto-performance.md), [Web and API security](web-and-api-security.md), [Application security and software supply chain](software-supply-chain.md), [Operating system security and isolation](os-and-isolation.md), [Network hardening and vulnerability management](network-and-vuln-management.md), [Enclaves and attestation](enclaves-and-attestation.md), [Platform and firmware security](platform-and-firmware.md), [Security glossary](glossary.md).
 
 <details markdown="1">
 <summary>Contents</summary>
@@ -139,6 +139,13 @@ The client must decide whether to trust a server's host key. One strategy is *tr
 
 OpenSSH supports certificates that a CA signs for users and for hosts, in a format that differs from X.509 [[79]](#ref-79). With host certificates, clients trust the CA instead of each host key, which removes trust on first use. With user certificates, you can issue short-lived access without copying public keys to every server.
 
+When issuing or verifying OpenSSH certificates with `ssh-keygen`, bind the certificate narrowly [[79]](#ref-79):
+
+- `-I` sets the certificate key identity (recorded in authentication logs and used for tracking).
+- `-n` lists comma-separated allowed principals (user names or host names).
+- `-O force-command=...` and `-O source-address=...` restrict command execution and client source CIDRs; `-O clear` removes default permissions such as port or agent forwarding before adding explicit options.
+- `-k` generates or updates a Key Revocation List (KRL) so compromised certificates or keys can be revoked without waiting for expiration.
+
 ## 6. Authentication and authorization protocols
 
 These protocols solve a different problem from TLS. TLS protects a connection. They say who a user is, and what an application may do for them.
@@ -151,9 +158,16 @@ These protocols solve a different problem from TLS. TLS protects a connection. T
 | JSON Web Token (JWT) | A compact format for claims that can be signed, authenticated, or encrypted [[85]](#ref-85) | Accepting any algorithm that a token names |
 | WebAuthn and passkeys | A web API for public-key credentials scoped to the site [[87]](#ref-87) | Allowing weaker fallback methods |
 
-**OAuth 2.0.** The protocol defines four roles: the resource owner, the client, the authorization server, and the resource server. In the authorization code flow, the client gets a code through the authorization server and exchanges it for a token [[80]](#ref-80). A *code verifier* that is unique for every authorization request, and a challenge derived from it, make a stolen code useless to an attacker. This is PKCE [[81]](#ref-81). RFC 9700 is the current OAuth 2.0 security best practice. It requires PKCE for public clients and recommends it for confidential clients [[82]](#ref-82). OAuth 2.1 is still an Internet-Draft, not an RFC [[83]](#ref-83).
+**OAuth 2.0.** The protocol defines four roles: the resource owner, the client, the authorization server, and the resource server. In the authorization code flow, the client gets a code through the authorization server and exchanges it for a token [[80]](#ref-80). A *code verifier* that is unique for every authorization request, and a challenge derived from it, make a stolen code useless to an attacker. This is PKCE [[81]](#ref-81). RFC 9700 is the current OAuth 2.0 security best practice [[82]](#ref-82). Enforce its operational rules rather than treating PKCE as the whole defense:
 
-**OpenID Connect.** OAuth gives a client permission to call an API. It does not say who the user is. OpenID Connect adds that identity layer [[84]](#ref-84).
+- **Redirect URIs and downgrade checks:** Validate redirect URIs with exact string matching (except port numbers on native loopback callbacks), forbid open redirectors, and enforce `S256` PKCE without allowing downgrade to plain or unverified requests [[82]](#ref-82).
+- **Retire legacy flows:** Deprecate the implicit grant (`response_type=token`) and forbid the Resource Owner Password Credentials grant (`MUST NOT` be used) [[82]](#ref-82).
+- **Constrain or rotate tokens:** Bind access tokens to the client via mTLS (RFC 8705) [[77]](#ref-77) or DPoP where supported, restrict token audience (`aud`) to the target resource server, and require public-client refresh tokens to be sender-constrained or single-use rotated [[82]](#ref-82).
+- **Prevent mix-up and unauthorized CORS:** For clients talking to multiple authorization servers, validate the `iss` response parameter, and never enable CORS on the authorization endpoint [[82]](#ref-82).
+
+OAuth 2.1 is still an Internet-Draft, not an RFC [[83]](#ref-83).
+
+**OpenID Connect.** OAuth gives a client permission to call an API. It does not say who the user is. OpenID Connect adds that identity layer [[84]](#ref-84). Always distinguish ID token validation (authentication: check issuer, verify `aud` contains the `client_id`, and reject expired tokens) from API access-token authorization [[84]](#ref-84).
 
 **JWT.** A JWT carries claims, and the claims can be protected in several ways [[85]](#ref-85). RFC 8725 describes two well-known attacks: a token that names the algorithm `none`, and a token that tricks a verifier into using an RSA public key as an HMAC secret. Its rule is that a verifier must accept only the algorithms that it expects [[86]](#ref-86). Set the accepted algorithms in your code, not from the token.
 

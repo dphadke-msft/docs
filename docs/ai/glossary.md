@@ -4,7 +4,7 @@
 
 Look up the terms that the guide defines.
 
-Related pages: [AI fundamentals](basics.md), [History of AI](history.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Quality and agents](quality-and-agents.md), [Securing AI systems](security.md), [Observing AI systems](observability.md), [Working with agents](working-with-agents.md).
+Related pages: [AI fundamentals](basics.md), [History of AI](history.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Serving and post-training](serving-and-post-training.md), [Quality and agents](quality-and-agents.md), [Securing AI systems](security.md), [Observing AI systems](observability.md), [Working with agents](working-with-agents.md).
 
 ## Appendix B. Glossary
 
@@ -61,3 +61,8 @@ Related pages: [AI fundamentals](basics.md), [History of AI](history.md), [Hardw
 | NVLink | NVIDIA's high-bandwidth link between GPUs in a scale-up domain |
 | Vera Rubin NVL72 | NVIDIA's rack that connects 72 GPUs in one liquid-cooled NVLink domain |
 | Batch invariance | Property of a kernel whose result for one request does not depend on the rest of the batch |
+| LoRA / QLoRA | Low-rank adapters trained over frozen base weights / 4-bit NormalFloat quantized base weights with paged optimizers |
+| DPO / GRPO | Direct Preference Optimization (chosen vs. rejected pairs) / Group Relative Policy Optimization (group-relative baseline without a critic) |
+| PagedAttention / RadixAttention | Block-paged KV memory allocation (vLLM) / radix-tree prefix KV reuse (SGLang) |
+| BM25 / Hybrid retrieval / Reranking | Lexical scoring combined with dense embeddings (often via Reciprocal Rank Fusion), followed by cross-encoder rescoring |
+| `pass@k` vs `pass^k` | Probability of at least one success in `k` tries vs. probability that all `k` tries succeed |

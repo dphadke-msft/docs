@@ -4,7 +4,7 @@
 
 Use section 11 to decide whether you need the weights or can use a hosted API. Appendix C compares specific releases, prices and benchmark results as of November 26, 2026.
 
-Related pages: [AI fundamentals](basics.md), [History of AI](history.md), [Hardware and scaling](hardware-and-scaling.md), [Quality and agents](quality-and-agents.md), [Securing AI systems](security.md), [Observing AI systems](observability.md), [Working with agents](working-with-agents.md), [Glossary](glossary.md).
+Related pages: [AI fundamentals](basics.md), [History of AI](history.md), [Hardware and scaling](hardware-and-scaling.md), [Serving and post-training](serving-and-post-training.md), [Quality and agents](quality-and-agents.md), [Securing AI systems](security.md), [Observing AI systems](observability.md), [Working with agents](working-with-agents.md), [Glossary](glossary.md).
 
 <details markdown="1">
 <summary>Contents</summary>
@@ -79,7 +79,15 @@ Include idle capacity, hosts, networking, cooling, and operations in the hourly 
 
 For example, at $6 per hour and an average of 2,000 tokens/s, a replica serves 7.2 million tokens per hour, or about $0.83 per million. If an API costs $3 per million for the **same token mix**, the break-even point is 2 million tokens per hour (about 556 tokens/s). These numbers are illustrative. Start with the price examples in [Appendix C](#appendix-c-evaluation-of-frontier-and-open-weight-models), then price your input, cached input, output, reasoning, and paid tool use using the provider's billing rules.
 
-For offline workloads, compare the [OpenAI Batch API](https://developers.openai.com/api/docs/guides/batch), [Anthropic Message Batches](https://platform.claude.com/docs/en/build-with-claude/batch-processing), and [Gemini Batch API](https://aistudio.google.com/docs/batch-api). Check turnaround and eligible operations as well as price. These APIs queue complete requests; they aren't the model server's [decode batching](basics.md#63-batching-and-arithmetic-intensity).
+For offline workloads, compare the three provider batch APIs. Each prices batches at 50% of standard token rates with a 24-hour target turnaround and rejects streaming; operational caps and retention differ:
+
+| **Provider API** | **Input and size limits** | **Retention and operational caveats** |
+|---|---|---|
+| [OpenAI Batch API](https://developers.openai.com/api/docs/guides/batch) | Single model per `.jsonl` file, unique `custom_id` per line, up to 200 MB per upload | Uses uploaded Files API input; check endpoint ZDR eligibility before sending sensitive prompts |
+| [Anthropic Message Batches](https://platform.claude.com/docs/en/build-with-claude/batch-processing) | Up to 100,000 message requests or 256 MB per batch | Most batches finish under 1 hour and expire at 24 hours; results stay stored for 29 days, making the batch endpoint ZDR-ineligible |
+| [Gemini Batch API](https://aistudio.google.com/docs/batch-api) | `generateContent` requests; inline payloads under 20 MB, or JSONL via File API up to 2 GB | Asynchronous batch storage and file lifetime follow Gemini File API retention rules |
+
+These APIs queue complete requests; they aren't the model server's [decode batching](basics.md#63-batching-and-arithmetic-intensity).
 
 Before choosing a hosted API, compare its [conversation state and caching](quality-and-agents.md#141-the-agent-loop), [tool permissions](security.md#154-tools-and-mcp), [retention and isolation](security.md#156-serving-tenant-isolation-and-data-leakage), and [usage accounting](observability.md#195-cost-and-energy-per-request). For multi-model work, measure [cost per accepted task](working-with-agents/run-and-steer.md#route-models-by-task-not-by-a-global-ranking), not just cost per call.
 

@@ -237,7 +237,7 @@ The diagram shows a simplified successful update. Solid arrows are requests and 
 
 An FD is a **PLDM requester** for data and completion notifications while remaining the firmware-update target. Treating all update commands as UA-initiated is a common implementation error.
 
-The DSP0267 FD state machine includes `IDLE`, `LEARN COMPONENTS`, `READY XFER`, `DOWNLOAD`, `VERIFY`, `APPLY`, and `ACTIVATE`. Successful application returns to `READY XFER` for another component; activation completes the update cycle. Failure, cancellation, timeout, and reset paths have separate requirements; this summary does not replace the normative transition tables.
+The DSP0267 FD state machine includes `IDLE`, `LEARN COMPONENTS`, `READY XFER`, `DOWNLOAD`, `VERIFY`, `APPLY`, and `ACTIVATE`. Successful application returns to `READY XFER` for another component; activation completes the update cycle. Failure, cancellation, timeout, and reset paths have separate requirements; this summary does not replace the normative transition tables. For the end-to-end host/Redfish orchestration and recovery context, see [Firmware update and recovery](firmware-update.md).
 
 The 32-byte baseline transfer size is not a universal maximum. Transfer size, outstanding-request limits, alignment, timing, and device memory constraints must be handled as specified and advertised. The transport MTU is not the firmware component size or the maximum assembled update payload.
 

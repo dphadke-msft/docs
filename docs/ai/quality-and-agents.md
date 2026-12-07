@@ -4,7 +4,7 @@
 
 When an answer is wrong, first check what the model saw. Then check what changed between the last good run and the failing one. For an agent, that comparison includes tool requests and results, not just the final answer.
 
-Related pages: [AI fundamentals](basics.md), [History of AI](history.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Securing AI systems](security.md), [Observing AI systems](observability.md), [Working with agents](working-with-agents.md), [Glossary](glossary.md).
+Related pages: [AI fundamentals](basics.md), [History of AI](history.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Serving and post-training](serving-and-post-training.md), [Securing AI systems](security.md), [Observing AI systems](observability.md), [Working with agents](working-with-agents.md), [Glossary](glossary.md).
 
 <details markdown="1">
 <summary>Contents</summary>
@@ -91,7 +91,7 @@ At 99% per step, about 60% of 50-step tasks succeed; at 99.9%, about 95% succeed
 
 Low temperature favors high-probability tokens; greedy decoding picks the most probable token at each step. Either can suit extraction, classification, or code, but neither checks correctness. Higher temperature produces more varied answers. A reasoning budget controls something different: gpt-oss exposes low, medium, and high effort. Test whether the accuracy gain on your task justifies the extra tokens and latency.
 
-Provider docs: [OpenAI reasoning](https://developers.openai.com/api/docs/guides/reasoning), [Claude extended thinking](https://platform.claude.com/docs/en/build-with-claude/extended-thinking), and [Gemini thinking](https://aistudio.google.com/docs/thinking). An effort setting and a token budget aren't interchangeable across models. Compare accuracy, latency, and billed usage at the settings you plan to use.
+Provider docs: [OpenAI reasoning](https://developers.openai.com/api/docs/guides/reasoning), [Claude extended thinking](https://platform.claude.com/docs/en/build-with-claude/extended-thinking), and [Gemini thinking](https://aistudio.google.com/docs/thinking). An effort setting and a token budget aren't interchangeable across models: OpenAI recommends reserving at least 25,000 tokens for reasoning plus visible output when budgeting responses, while Claude's `budget_tokens` starts at a 1,024-token minimum (set below `max_tokens`, scaling up toward 16,000+ for complex tasks). Compare accuracy, latency, and billed usage at the settings you plan to use.
 
 Quantization (section [7](basics.md#7-numerical-precision)) saves memory and bandwidth by reducing precision. Average benchmark losses are often small at 8 bits and larger at 4 bits. The average can hide errors on rare facts, arithmetic, less common languages, and long inputs. Test those cases at production precision, including KV-cache precision for long-context recall.
 
@@ -129,6 +129,12 @@ A stable service name does not guarantee stable behavior. Chen, Zaharia, and Zou
 2. **Isolate the change.** Replay the same input on the last good configuration and the deployed one. For the outdated setting in the opening example, first check whether the current manual reached the prompt. If not, supply the correct passage and retry. If it was already there, hold the passage fixed and test its placement. Change one thing at a time; use deterministic decoding and batch-invariant kernels where available to separate regressions from run-to-run variation.
 3. **Test the fix beyond that case.** Run real inputs with known answers against the exact release configuration. Include several equivalent prompt formats and report the score range. Count correct answers, errors, and abstentions separately. For factual lookups, check whether the cited passage actually supports the answer.
 4. **Watch production.** Treat a change to any pinned component as a release and rerun the regression set. Monitor the input mix, refusal rate, output length, and user corrections. When a signal shifts, sample answers for human review before concluding that quality fell. Section [19.3](observability.md#193-signals-by-layer) lists where to collect these signals.
+
+**Design the evaluation harness deliberately:**
+
+- **Code graders vs. model judges.** Use deterministic code/unit-test graders wherever outputs are verifiable. When scoring open-ended tasks with an LLM-as-a-judge, calibrate against human ratings and mitigate known biases documented in MT-Bench (position bias, verbosity preference, and self-enhancement) [[170]](#ref-170) [[171]](#ref-171).
+- **Measure consistency (`pass^k`), not only best-of-`k` (`pass@k`).** `pass@k` measures whether at least one of `k` tries succeeds; `pass^k` measures whether **all** `k` independent runs succeed, which better reflects production agent reliability [[170]](#ref-170) [[172]](#ref-172).
+- **Guard against contamination and small samples.** Test questions or close variants appearing in training data inflate public scores [[173]](#ref-173); keep private eval sets unpublished and compute confidence bounds (such as Wilson intervals in Inspect) [[174]](#ref-174). Use open harnesses like `lm-evaluation-harness` [[175]](#ref-175) or `Inspect` [[174]](#ref-174) for accuracy and MLPerf Inference for workload-standardized throughput under quality targets [[176]](#ref-176).
 
 ## 14. Agents, tools and context engineering
 
@@ -197,7 +203,12 @@ To debug a stale answer, inspect the **effective input**, not just the request b
 
 *Tool calling* (function calling) defines what the model can request. The host supplies a tool name, description, and JSON Schema for the arguments. Structured decoding can constrain the request to that schema (section [6.6](basics.md#66-faster-decoding-disaggregated-serving-and-structured-output)). Valid syntax does not establish that the model chose the right manual or has permission to read it.
 
-For schemas and supported features, compare [OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs), [Claude structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs), and [Gemini structured output](https://aistudio.google.com/docs/structured-output). Check whether the documented guarantee covers tool arguments or a final response. Handle refusals and interrupted outputs separately from valid results.
+For schemas and supported features, compare [OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs), [Claude structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs), and [Gemini structured output](https://aistudio.google.com/docs/structured-output). Four operational rules prevent silent failures:
+
+- OpenAI `strict: true` requires `"additionalProperties": false` on every object and requires every field to be listed under `required`.
+- Claude separates `output_config.format` (for final JSON responses) from `strict: true` on tool definitions, and compiles and caches schema grammars for up to 24 hours.
+- Avoid untyped map fields such as Python `dict` or Zod `z.record()` in SDK schemas; without concrete properties, strict validation can constrain the model to returning `{}`.
+- Constrained decoding governs completed, non-refusal outputs only; application code still must handle refusals, `max_tokens` truncation, and domain checks.
 
 The *Model Context Protocol* (MCP) connects agent hosts to tool providers. In revision 2026-07-28 [[60]](#ref-60), the agent host’s client exchanges JSON-RPC 2.0 messages with a server. A server can offer *tools* (discover with `tools/list`, invoke with `tools/call`), *resources* (data), and *prompts* (templates). The standard transports are newline-delimited JSON-RPC over subprocess standard input and output (stdio), and Streamable HTTP. Check the revision both sides implement: revisions differ, for example, on whether to initialize a session first.
 
@@ -212,6 +223,12 @@ The *Model Context Protocol* (MCP) connects agent hosts to tool providers. In re
 **Document support is not always retrieval.** OpenAI [File Search](https://developers.openai.com/api/docs/guides/tools-file-search) and [Gemini File Search](https://aistudio.google.com/docs/file-search) manage retrieval from stored files. [Claude citations](https://platform.claude.com/docs/en/build-with-claude/citations) reference passages in documents you supply; citations alone are not a managed index. If you already know which document to send, compare direct inputs: [OpenAI](https://developers.openai.com/api/docs/guides/file-inputs), [Anthropic](https://platform.claude.com/docs/en/build-with-claude/pdf-support), and [Gemini](https://aistudio.google.com/docs/document-processing).
 
 In the timeout lookup, **retrieval** selects the passage for the requested revision; **citation** points the reader to that passage. Test them separately: give the search both current and obsolete manuals, check which revision it returns, then check whether the cited passage actually supports the answer. A valid citation to the wrong revision is still a failure.
+
+**Design the retrieval pipeline end to end:**
+
+- **Chunking and context.** Split documents along structural boundaries with overlap so headings and units stay attached to facts; prepend short document/section context when isolated chunks lose meaning [[177]](#ref-177).
+- **Hybrid retrieval and reranking.** Combine dense semantic embeddings with lexical BM25 matching (merging candidates via Reciprocal Rank Fusion) so exact flag names, part numbers, and error codes still match [[177]](#ref-177) [[178]](#ref-178). Follow broad top-`K` retrieval with a cross-encoder reranker that jointly scores each query-passage pair before prompt assembly [[179]](#ref-179).
+- **ACLs and lifecycle deletion.** Attach per-chunk permission metadata and enforce authorization at query time before results reach the prompt; propagate document edits and deletions across derived chunks, embeddings, and caches [[180]](#ref-180).
 
 ### 14.4 Instructions, prompts and skills
 
@@ -242,6 +259,28 @@ For decisions beyond the loop, such as routing work to another model or stopping
 <a id="ref-61"></a>[61] Anthropic, "Effective context engineering for AI agents," 2025. <https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents>
 
 <a id="ref-62"></a>[62] Lewis et al., "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks," 2020. <https://arxiv.org/abs/2005.11401>
+
+<a id="ref-170"></a>[170] Anthropic, "Demystifying evals for AI agents." <https://www.anthropic.com/research/demystifying-evals-for-ai-agents>
+
+<a id="ref-171"></a>[171] Zheng et al., "Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena," 2023. <https://arxiv.org/abs/2306.05685>
+
+<a id="ref-172"></a>[172] Yao et al., "tau-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains" (`pass^k`), 2024. <https://arxiv.org/abs/2406.12045>
+
+<a id="ref-173"></a>[173] ACL 2026 Anthology, benchmark contamination study (`2026.acl-long.2071`). <https://aclanthology.org/2026.acl-long.2071/>
+
+<a id="ref-174"></a>[174] UK AISI, "Inspect AI" and metrics documentation. <https://inspect.aisi.org.uk/> and <https://inspect.aisi.org.uk/metrics.html>
+
+<a id="ref-175"></a>[175] EleutherAI, "lm-evaluation-harness," README. <https://github.com/EleutherAI/lm-evaluation-harness/blob/main/README.md>
+
+<a id="ref-176"></a>[176] MLCommons, "MLPerf Inference: Datacenter." <https://mlcommons.org/benchmarks/inference-datacenter/>
+
+<a id="ref-177"></a>[177] Anthropic, "Contextual Retrieval" (hybrid BM25 + embeddings and chunking). <https://www.anthropic.com/research/contextual-retrieval>
+
+<a id="ref-178"></a>[178] Qdrant documentation, "Hybrid Queries" (dense + sparse/BM25 fusion). <https://qdrant.tech/documentation/search/hybrid-queries/>
+
+<a id="ref-179"></a>[179] Sentence Transformers documentation, "Cross-Encoders" (retrieve and rerank). <https://sbert.net/examples/cross_encoder/applications/README.html>
+
+<a id="ref-180"></a>[180] OWASP Cheat Sheet Series, "RAG Security Cheat Sheet." <https://cheatsheetseries.owasp.org/cheatsheets/RAG_Security_Cheat_Sheet.html>
 
 <a id="ref-123"></a>[123] OpenAI, "Conversation state," API guide. <https://developers.openai.com/api/docs/guides/conversation-state>
 

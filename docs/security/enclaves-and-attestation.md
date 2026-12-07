@@ -4,7 +4,7 @@
 
 Learn what trusted execution environments protect, how a remote party can verify one, and which attacks show the limits of the protection.
 
-Related pages: [Security foundations](foundations.md), [Applied cryptography](cryptography.md), [Cryptography performance](crypto-performance.md), [Cryptography libraries and the kernel crypto framework](crypto-stacks.md), [Secure protocols and PKI](protocols-and-pki.md), [Operating system security and isolation](os-and-isolation.md), [Platform and firmware security](platform-and-firmware.md).
+Related pages: [Security foundations](foundations.md), [Applied cryptography](cryptography.md), [Cryptography libraries and the kernel crypto framework](crypto-stacks.md), [Cryptography performance](crypto-performance.md), [Secure protocols and PKI](protocols-and-pki.md), [Web and API security](web-and-api-security.md), [Application security and software supply chain](software-supply-chain.md), [Operating system security and isolation](os-and-isolation.md), [Network hardening and vulnerability management](network-and-vuln-management.md), [Platform and firmware security](platform-and-firmware.md), [Security glossary](glossary.md).
 
 <details markdown="1">
 <summary>Contents</summary>
@@ -157,7 +157,7 @@ Second, attestation keys are a single point of failure. When an attacker extract
 
 <a id="ref-103"></a>[103] Trusted Computing Group, "DICE Layering Architecture." <https://medias.cdn.trustedcomputinggroup.org/production/DICE_Layering_Architecture_r19_pub_5897341055.pdf>
 
-<a id="ref-104"></a>[104] DMTF, "Security Protocol and Data Model (SPDM) Specification," DSP0274. <https://www.dmtf.org/sites/default/files/standards/documents/DSP0274_1.2.0.pdf>
+<a id="ref-104"></a>[104] DMTF, "Security Protocol and Data Model (SPDM) Specification," DSP0274, version 1.4.1. <https://www.dmtf.org/sites/default/files/standards/documents/DSP0274_1.4.1.pdf>
 
 <a id="ref-105"></a>[105] Researchers' disclosure page, "Foreshadow," 2018. <https://foreshadowattack.eu/>
 

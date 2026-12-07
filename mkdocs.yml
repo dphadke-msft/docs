@@ -39,6 +39,7 @@ nav:
       - History of AI: ai/history.md
       - Hardware and scaling: ai/hardware-and-scaling.md
       - Models: ai/models.md
+      - Serving and post-training: ai/serving-and-post-training.md
       - Quality and agents: ai/quality-and-agents.md
       - Securing AI systems: ai/security.md
       - Observing AI systems: ai/observability.md
@@ -53,15 +54,22 @@ nav:
       - MCTP: bmc/MCTP-Framework.md
       - SPDM: bmc/SPDM-Framework.md
       - PLDM: bmc/PLDM-Framework.md
+      - IPMI: bmc/ipmi.md
+      - Sensors, inventory, and thermal control: bmc/sensors-and-thermal.md
+      - Firmware update and recovery: bmc/firmware-update.md
       - Logging and dump: bmc/Logging-and-Dump-Framework.md
+      - Hardware RAS and crashdump: bmc/ras-and-crashdump.md
       - Host and chassis state: bmc/host-and-chassis-state.md
       - Redfish:
           - Protocol and data model: bmc/redfish/README.md
           - OpenBMC implementation: bmc/redfish/implementations.md
+      - Glossary: bmc/glossary.md
   - Observability:
       - Systems observability: systems-observability/README.md
       - Signals and correlation: systems-observability/signals.md
       - Collection and telemetry pipelines: systems-observability/pipelines.md
+      - Metrics and alerting: systems-observability/metrics-and-alerting.md
+      - Tracing and profiling: systems-observability/tracing-and-profiling.md
       - Investigate an unexpected host reset: systems-observability/host-reset.md
   - Security:
       - Security guide: security/README.md
@@ -70,6 +78,8 @@ nav:
       - Cryptography libraries and the kernel crypto framework: security/crypto-stacks.md
       - Cryptography performance: security/crypto-performance.md
       - Secure protocols and PKI: security/protocols-and-pki.md
+      - Web and API security: security/web-and-api-security.md
+      - Application security and supply chain: security/software-supply-chain.md
       - Operating system security and isolation: security/os-and-isolation.md
       - Linux Security Modules:
           - Linux Security Modules overview: security/lsm/README.md
@@ -77,8 +87,10 @@ nav:
           - AppArmor: security/lsm/apparmor.md
           - Other modules: security/lsm/other-modules.md
           - LSMs in practice: security/lsm/practice.md
+      - Network hardening and vulnerability management: security/network-and-vuln-management.md
       - Enclaves and attestation: security/enclaves-and-attestation.md
       - Platform and firmware security: security/platform-and-firmware.md
+      - Glossary: security/glossary.md
 validation:
   nav:
     omitted_files: warn

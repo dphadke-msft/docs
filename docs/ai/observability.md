@@ -4,7 +4,7 @@
 
 Collect the signals that explain why a request was slow, wrong, expensive, or unsafe.
 
-Related pages: [AI fundamentals](basics.md), [History of AI](history.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Quality and agents](quality-and-agents.md), [Securing AI systems](security.md), [Working with agents](working-with-agents.md), [Glossary](glossary.md).
+Related pages: [AI fundamentals](basics.md), [History of AI](history.md), [Hardware and scaling](hardware-and-scaling.md), [Models](models.md), [Serving and post-training](serving-and-post-training.md), [Quality and agents](quality-and-agents.md), [Securing AI systems](security.md), [Working with agents](working-with-agents.md), [Glossary](glossary.md).
 
 <details markdown="1">
 <summary>Contents</summary>
@@ -88,7 +88,7 @@ Consider the manual-lookup agent from section [14.1](quality-and-agents.md#141-t
 
 A provider-hosted tool runs inside the model call, so the agent host records no `execute_tool` span for it. Look for the tool's call and result in the reply instead [[126]](#ref-126).
 
-Provider docs: [OpenAI Agents SDK tracing](https://openai.github.io/openai-agents-python/tracing/), [Claude Agent SDK cost tracking](https://code.claude.com/docs/en/agent-sdk/cost-tracking), and [Google ADK observability](https://adk.dev/observability/). Cost tracking is not a distributed trace. Add spans for steps the framework cannot see and [redact sensitive trace data](security.md#156-serving-tenant-isolation-and-data-leakage).
+Provider docs: [OpenAI Agents SDK tracing](https://openai.github.io/openai-agents-python/tracing/), [Claude Agent SDK cost tracking](https://code.claude.com/docs/en/agent-sdk/cost-tracking), and [Google ADK observability](https://adk.dev/observability/). Cost tracking is not a distributed trace. Note two SDK defaults before enabling them in production: OpenAI's Agents SDK enables tracing by default (`OPENAI_AGENTS_DISABLE_TRACING=1` disables it, `RunConfig.trace_include_sensitive_data` controls payload export, and tracing is unavailable under Zero Data Retention); always add spans for steps the framework cannot see and [redact sensitive trace data](security.md#156-serving-tenant-isolation-and-data-leakage).
 
 Now use the trace to answer each question.
 
@@ -112,6 +112,8 @@ Provider usage fields are not always additive: a cached-input field can be a sub
 **Work through the two model calls in the manual-lookup trace.** Suppose the first call uses 2,000 input tokens and 100 output tokens. The second uses 3,000 input tokens (2,000 cached) and 400 output tokens (150 reasoning). If the endpoint reports cache hits and reasoning as subsets, the task used 3,000 uncached input tokens, 2,000 cached input tokens, and 500 output tokens total. Apply the rate for each billable category once. Add any separate search or hosted-tool charges. These counts are illustrative, not measured provider usage.
 
 Check the source schema before normalizing. [OpenAI's reasoning guide](https://developers.openai.com/api/docs/guides/reasoning) shows reasoning as a detail of output tokens. [Claude prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) reports cache reads and cache creation separately from `input_tokens`; include both when calculating total prompt length. [Gemini GenerateContent usage metadata](https://ai.google.dev/api/generate-content#UsageMetadata) defines `promptTokenCount` as the effective prompt size including cached content. Don't use one provider's subtraction rule for another provider's counters.
+
+When using an agent SDK rather than raw API responses, verify what its cost helper actually counts. In the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/cost-tracking), `total_cost_usd` is a client-side estimate from a bundled price table rather than authoritative billing, parallel tool calls emit multiple assistant blocks sharing the same `message.id` and `usage` (deduplicate by `message.id` before summing), per-turn streaming `usage` covers the main loop without subagents, and `max_budget_usd` does not count spend from prior resumed sessions.
 
 A request's share of energy is an estimate, because many requests share one batch. Report cost per completed task, not only per token. If comparing workflows, also measure [cost per independently accepted task](working-with-agents/run-and-steer.md#route-models-by-task-not-by-a-global-ranking). Use the same evaluation across runs: [OpenAI evals](https://developers.openai.com/api/docs/guides/evals), [Anthropic test cases](https://platform.claude.com/docs/en/test-and-evaluate/develop-tests), and [ADK evaluation](https://adk.dev/evaluate/) describe different ways to organize it.
 

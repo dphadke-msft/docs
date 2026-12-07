@@ -34,7 +34,7 @@ This page indexes the DMTF standards that OpenBMC management and device-security
 | MCTP | [MCTP Framework](MCTP-Framework.md) | [Userspace and kernel implementations](MCTP-Framework.md) |
 | SPDM | [SPDM Framework](SPDM-Framework.md) | [Implementations](SPDM-Framework.md) |
 | PLDM | [PLDM Framework](PLDM-Framework.md) | [Implementations](PLDM-Framework.md) |
-| Redfish | [DMTF Redfish](https://www.dmtf.org/standards/redfish) | [OpenBMC bmcweb](https://github.com/openbmc/bmcweb) |
+| Redfish | [Redfish protocol and data model](redfish/README.md) | [OpenBMC bmcweb](redfish/implementations.md) |
 
 ### Working groups and forums
 
@@ -234,7 +234,7 @@ Modeling documents describe how a class of device should expose itself through t
 
 ## NC-SI
 
-The Network Controller Sideband Interface and its bindings.
+The Network Controller Sideband Interface and its bindings. NC-SI lets a management controller share a host NIC's network link and manage the controller sideband using EtherType `0x88F8` frames on RBT (or a separate MCTP binding). The protocol allows up to eight packages with up to 31 channels per package, while the RBT electrical specification targets up to four physical packages. Commands such as `Select Package` (`0x01`) manage active packages, and Asynchronous Event Notifications (AENs) send unsolicited link or status events without acknowledgments, so lost AENs require polling or rediscovery [[DSP0222](https://www.dmtf.org/sites/default/files/standards/documents/DSP0222_1.2.1.pdf)].
 
 | DSP# | Title | Version | Published |
 |:--|:--|:--|:--|

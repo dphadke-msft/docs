@@ -123,7 +123,15 @@ Check the Service Root's `ProtocolFeaturesSupported` before relying on optional 
 
 Redfish services must support HTTP Basic authentication over HTTPS and Redfish session login. Basic authentication does not require a separate session. To create a session, send credentials to the Sessions collection advertised by SessionService. A successful response returns `201 Created`, an `X-Auth-Token` for later requests, and a `Location` identifying the session resource. Delete that session when finished.
 
-Authentication establishes identity. Authorization checks whether that identity can perform the operation. The Redfish privilege registry maps resource types and operations to required privileges. Roles assign privileges to users. The presence of a resource or action does not give the caller permission to use it.
+Authentication establishes identity. Authorization checks whether that identity can perform the operation. The Redfish privilege registry maps resource types and operations to required privileges. Roles assign privileges to users; DSP0266 defines three standard roles:
+
+| Standard role | Assigned privileges |
+|:--|:--|
+| `Administrator` | `Login`, `ConfigureManager`, `ConfigureUsers`, `ConfigureComponents`, `ConfigureSelf` |
+| `Operator` | `Login`, `ConfigureComponents`, `ConfigureSelf` |
+| `ReadOnly` | `Login`, `ConfigureSelf` |
+
+The presence of a resource or action does not give the caller permission to use it.
 
 ## Request and response flow
 

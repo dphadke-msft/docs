@@ -106,7 +106,17 @@ An *autoregressive* model predicts each token from the ones before it. The proba
 P(x1, ..., xT) = P(x1) × P(x2 | x1) × ... × P(xT | x1, ..., xT-1)
 ```
 
-At each step, the model converts its final vector `h` into one score, or *logit*, per vocabulary entry: `z = W_U·h`. Here `W_U` is the output (unembedding) matrix, and there are `|V|` scores. *Softmax* converts the scores into probabilities: `p_i = exp(z_i) / Σ_j exp(z_j)`. The server chooses a token, appends it to the sequence, and repeats.
+At each step, the model converts its final vector `h` into one score, or *logit*, per vocabulary entry: `z = W_U·h`. Here `W_U` is the output (unembedding) matrix, and there are `|V|` scores. *Softmax* turns each score into a probability. The denominator sums the exponentiated scores over the whole vocabulary.
+
+<math display="block">
+  <msub><mi>p</mi><mi>i</mi></msub><mo>=</mo>
+  <mfrac>
+    <msup><mi>e</mi><msub><mi>z</mi><mi>i</mi></msub></msup>
+    <mrow><munder><mo>∑</mo><mi>j</mi></munder><msup><mi>e</mi><msub><mi>z</mi><mi>j</mi></msub></msup></mrow>
+  </mfrac>
+</math>
+
+The server chooses a token, appends it to the sequence, and repeats.
 
 ## 4. Models: the transformer and its variants
 
@@ -120,9 +130,15 @@ The universal approximation theorem explains why nonlinearity matters: a suffici
 
 The core operation of a transformer is *scaled dot-product attention*. Each token's vector is projected into three vectors: a query (what this token is looking for), a key (what it offers) and a value (what it contributes). For a sequence stacked into matrices Q, K, and V:
 
-```text
-Attention(Q, K, V) = softmax(Q·Kᵀ / √d_k + M) · V
-```
+<math display="block">
+  <mi>Attention</mi><mo>(</mo><mi>Q</mi><mo>,</mo><mi>K</mi><mo>,</mo><mi>V</mi><mo>)</mo><mo>=</mo>
+  <mi>softmax</mi><mo>(</mo>
+  <mfrac>
+    <mrow><mi>Q</mi><mo>·</mo><msup><mi>K</mi><mi mathvariant="normal">T</mi></msup></mrow>
+    <msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt>
+  </mfrac>
+  <mo>+</mo><mi>M</mi><mo>)</mo><mo>·</mo><mi>V</mi>
+</math>
 
 For `n` tokens, `Q·Kᵀ` gives an `n × n` table: each row compares one query with every key. Dividing by `√d_k`, the square root of the key width, keeps large scores from saturating the softmax. The causal mask `M` sets future positions to minus infinity; a token can use its own position and earlier ones, but not later ones. Softmax turns each row into weights that sum to one. Multiplying by `V` then mixes the values in those proportions.
 

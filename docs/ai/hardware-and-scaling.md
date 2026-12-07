@@ -152,7 +152,16 @@ Training systems combine the following strategies according to what must fit in 
 | Sequence or context parallelism (SP/CP) | The sequence dimension of long inputs | Ring exchanges of keys and values | Inside or across domains |
 | Expert parallelism (EP) | MoE experts across devices | All-to-all token dispatch and combine | Inside the scale-up domain where possible |
 
-In *data parallelism*, each replica processes a different batch of examples. An all-reduce sums the gradients across replicas so each replica can apply the same update. For a gradient of `S` bytes across `g` devices, a ring all-reduce moves `2(g−1)/g × S` bytes per device.
+In *data parallelism*, each replica processes a different batch of examples. An all-reduce sums the gradients across replicas so each replica can apply the same update. For a gradient of `S` bytes across `g` devices, the amount a ring all-reduce moves per device is:
+
+<math display="block">
+  <mtext>Bytes per device</mtext><mo>=</mo>
+  <mfrac>
+    <mrow><mn>2</mn><mo>(</mo><mi>g</mi><mo>−</mo><mn>1</mn><mo>)</mo></mrow>
+    <mi>g</mi>
+  </mfrac>
+  <mo>×</mo><mi>S</mi>
+</math>
 
 Consider the 140 GB of BF16 gradients for a 70B model. At 450 GB/s per direction, the ideal transfer time across 8 GPUs is about 0.54 seconds. Across 1,024 GPUs at 50 GB/s per device, it is about 5.6 seconds. These estimates isolate communication: a full training replica does not fit on one of those GPUs. In practice, systems shard model state and send gradients in batches as the backward pass produces them.
 
@@ -160,7 +169,17 @@ Consider the 140 GB of BF16 gradients for a 70B model. At 450 GB/s per direction
 
 *Tensor parallelism* splits a layer's matrix multiplication across devices. Megatron-LM [[6]](#ref-6) used this approach at scale. The devices must exchange partial results in every layer during both the forward and backward passes. Keeping those exchanges within one NVLink or ICI domain reduces the time spent waiting.
 
-*Pipeline parallelism* assigns consecutive layers to stages on different devices. Micro-batches move from stage to stage. Only activations and their gradients cross stage boundaries, so pipeline parallelism suits slower links. Some stages sit idle while the pipeline fills and drains. With `k` balanced stages and `m` micro-batches, the basic schedule's idle fraction is `(k−1)/(m+k−1)`. For 8 stages, it falls from about 47% with 8 micro-batches to 18% with 32. Interleaved schedules can reduce idle time further.
+*Pipeline parallelism* assigns consecutive layers to stages on different devices. Micro-batches move from stage to stage. Only activations and their gradients cross stage boundaries, so pipeline parallelism suits slower links. Some stages sit idle while the pipeline fills and drains. For a basic schedule with `k` balanced stages and `m` micro-batches:
+
+<math display="block">
+  <mtext>Idle fraction</mtext><mo>=</mo>
+  <mfrac>
+    <mrow><mi>k</mi><mo>−</mo><mn>1</mn></mrow>
+    <mrow><mi>m</mi><mo>+</mo><mi>k</mi><mo>−</mo><mn>1</mn></mrow>
+  </mfrac>
+</math>
+
+For 8 stages, it falls from about 47% with 8 micro-batches to 18% with 32. Interleaved schedules can reduce idle time further.
 
 *Context parallelism* divides a long sequence among devices. In a ring implementation, each device receives blocks of keys and values and computes attention for its part of the sequence.
 
@@ -174,7 +193,17 @@ In serving, split one model across nearby devices when memory or latency require
 
 ### 10.5 The limits of scaling out
 
-*Amdahl's law* bounds the speed-up from `n` devices when a fraction `s` of a fixed workload cannot run in parallel: `speed-up = 1 / (s + (1 − s)/n)`. With 1% serial work, the limit is about 42× on 72 devices and 91× on 1,024. With 5%, even 1,024 devices deliver less than 20×. In training, a device can sit idle while waiting for synchronization, a slow worker, or a transfer that cannot overlap with computation. *Weak scaling* takes a different approach: increase the total workload so that each device still has enough work to do.
+*Amdahl's law* bounds the speed-up from `n` devices when a fraction `s` of a fixed workload cannot run in parallel:
+
+<math display="block">
+  <mtext>Maximum speed-up</mtext><mo>=</mo>
+  <mfrac>
+    <mn>1</mn>
+    <mrow><mi>s</mi><mo>+</mo><mfrac><mrow><mn>1</mn><mo>−</mo><mi>s</mi></mrow><mi>n</mi></mfrac></mrow>
+  </mfrac>
+</math>
+
+With 1% serial work, the limit is about 42× on 72 devices and 91× on 1,024. With 5%, even 1,024 devices deliver less than 20×. In training, a device can sit idle while waiting for synchronization, a slow worker, or a transfer that cannot overlap with computation. *Weak scaling* takes a different approach: increase the total workload so that each device still has enough work to do.
 
 As a cluster grows, more components can fail during the same job. A single slow transfer can stall all workers at the next synchronization point. Fast checkpoints, spare devices, and congestion control limit the time lost. Google's optical circuit switches can also route around failed equipment.
 

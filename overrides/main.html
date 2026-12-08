@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block extrahead %}
+{{ super() }}
+<script>
+(function () {
+	var allowed = { blue: 1, orange: 1, green: 1, purple: 1 };
+	var accent = "blue";
+	try {
+		var saved = localStorage.getItem("mkdocs-accent");
+		if (saved && allowed[saved]) {
+			accent = saved;
+		}
+	} catch (e) {}
+	document.documentElement.setAttribute("data-accent", accent);
+})();
+</script>
+{% endblock %}
+
+{% block repo %}
+{{ super() }}
+<li class="nav-item dropdown">
+  <button type="button" id="accent-menu" aria-expanded="false" data-bs-toggle="dropdown" data-bs-display="static" aria-label="Theme color" title="Theme color" class="nav-link dropdown-toggle">
+    <i class="fa-solid fa-palette fa-fw" aria-hidden="true"></i>
+    <span class="d-lg-none ms-2">Theme color</span>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="accent-menu">
+    <li>
+      <button type="button" class="dropdown-item d-flex align-items-center" data-accent-value="blue" aria-pressed="true">
+        <span class="theme-swatch theme-swatch-blue" aria-hidden="true"></span>
+        <span class="ms-2">Blue</span>
+        <i class="fa-solid fa-check ms-auto" aria-hidden="true"></i>
+      </button>
+    </li>
+    <li>
+      <button type="button" class="dropdown-item d-flex align-items-center" data-accent-value="orange" aria-pressed="false">
+        <span class="theme-swatch theme-swatch-orange" aria-hidden="true"></span>
+        <span class="ms-2">Orange</span>
+        <i class="fa-solid fa-check ms-auto d-none" aria-hidden="true"></i>
+      </button>
+    </li>
+    <li>
+      <button type="button" class="dropdown-item d-flex align-items-center" data-accent-value="green" aria-pressed="false">
+        <span class="theme-swatch theme-swatch-green" aria-hidden="true"></span>
+        <span class="ms-2">Green</span>
+        <i class="fa-solid fa-check ms-auto d-none" aria-hidden="true"></i>
+      </button>
+    </li>
+    <li>
+      <button type="button" class="dropdown-item d-flex align-items-center" data-accent-value="purple" aria-pressed="false">
+        <span class="theme-swatch theme-swatch-purple" aria-hidden="true"></span>
+        <span class="ms-2">Purple</span>
+        <i class="fa-solid fa-check ms-auto d-none" aria-hidden="true"></i>
+      </button>
+    </li>
+  </ul>
+</li>
+{% endblock %}

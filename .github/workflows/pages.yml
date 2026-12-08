@@ -5,6 +5,7 @@ on:
     branches: [master]
     paths:
       - 'docs/**'
+      - 'overrides/**'
       - mkdocs.yml
       - requirements.txt
       - .github/workflows/pages.yml

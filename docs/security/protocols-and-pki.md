@@ -1,6 +1,6 @@
 # Secure protocols and PKI
 
-*Last updated: November 28, 2026.*
+*Last updated: December 8, 2026.*
 
 Learn how TLS, certificates, SSH, and the OAuth family establish identity and protect data in transit, and where each one fails.
 
@@ -48,15 +48,28 @@ Transport Layer Security (TLS) 1.3 protects most web traffic and many service-to
 sequenceDiagram
     participant C as Client
     participant S as Server
-    C->>S: ClientHello with key share
-    S->>C: ServerHello with key share
-    S->>C: Encrypted: certificate, signature, Finished
-    C->>S: Finished
-    C->>S: Application data
-    S->>C: Application data
+    C->>S: ClientHello (random, cipher_suites, supported_versions,<br/>supported_groups, key_share, signature_algorithms, SNI/ALPN)
+    S->>C: ServerHello (random, chosen cipher_suite,<br/>supported_versions=1.3, key_share)
+    Note over C,S: Derive handshake traffic keys via HKDF
+    S->>C: {EncryptedExtensions} (ALPN, non-crypto params)
+    S-->>C: {CertificateRequest*} (mTLS only)
+    S->>C: {Certificate} (cert chain + OCSP)
+    S->>C: {CertificateVerify} (signature over transcript)
+    S->>C: {Finished} (MAC over transcript)
+    Note over C,S: Derive application traffic keys via HKDF
+    C-->>S: {Certificate*, CertificateVerify*} (mTLS only)
+    C->>S: {Finished} (MAC over transcript)
+    C->>S: [Application Data]
+    S->>C: [Application Data]
 ```
 
-The client sends its key share in the first message. The server answers with its own share, and both sides derive keys. The server then proves its identity with a certificate and a signature, all under encryption. After the Finished messages, both sides send application data.
+In the diagram, braces (`{...}`) mark messages encrypted under handshake traffic keys, brackets (`[...]`) mark messages encrypted under application traffic keys, and asterisks (`*`) mark optional or mTLS-only messages [[30]](#ref-30):
+
+- **`ClientHello` (plaintext):** sends `legacy_version` (`0x0303` for middlebox compatibility), a 32-byte `random` nonce, an optional `legacy_session_id` (for middlebox compatibility mode), offered AEAD/HKDF `cipher_suites`, `legacy_compression_methods` (null only), and extensions: `supported_versions` (advertising TLS 1.3), `supported_groups` and `key_share` (ephemeral `(EC)DHE` or hybrid post-quantum public shares), `signature_algorithms`, and optional `server_name` (SNI), ALPN, or `pre_shared_key` for session resumption [[30]](#ref-30).
+- **`ServerHello` (plaintext):** echoes `legacy_session_id`, sends an independent 32-byte `random` nonce, chooses one `cipher_suite`, sets `supported_versions` to TLS 1.3, and returns its matching `key_share` (or `pre_shared_key`). If the client offered no share for the server's chosen group, the server sends a `HelloRetryRequest` so the client retries `ClientHello` with a share in that group [[30]](#ref-30). Once both sides hold the shared secret, they run HKDF over the secret and transcript hash to derive handshake traffic keys [[30]](#ref-30).
+- **`EncryptedExtensions` and `CertificateRequest` (encrypted):** `EncryptedExtensions` carries server extension responses not needed for key setup (such as the selected ALPN protocol), hiding parameters that TLS 1.2 sent in plaintext [[30]](#ref-30). If mutual TLS is required (section [4](#4-mutual-tls)), the server also sends `CertificateRequest` specifying accepted certificate authorities and signature algorithms [[30]](#ref-30).
+- **`Certificate`, `CertificateVerify`, and `Finished` (encrypted):** `Certificate` carries the server's X.509 chain and per-certificate extensions such as stapled OCSP responses. `CertificateVerify` holds the server's signature over the handshake transcript hash, proving possession of the certificate's private key and blocking cross-connection replay. `Finished` sends a MAC over the entire handshake transcript to confirm keys and verify handshake integrity; `Certificate` and `CertificateVerify` are omitted only in pure PSK mode [[30]](#ref-30).
+- **Client completion and application data:** after verifying the server's `Finished`, both sides derive application traffic keys. The server may send encrypted application data immediately after its `Finished`. If the server requested client authentication, the client sends its own `Certificate` and `CertificateVerify`, followed by `Finished`, before sending application data [[30]](#ref-30). Post-handshake, the server can send encrypted `NewSessionTicket` messages for later PSK or 0-RTT resumption [[30]](#ref-30).
 
 ### 2.2 What TLS 1.3 removed
 
@@ -169,9 +182,41 @@ OAuth 2.1 is still an Internet-Draft, not an RFC [[83]](#ref-83).
 
 **OpenID Connect.** OAuth gives a client permission to call an API. It does not say who the user is. OpenID Connect adds that identity layer [[84]](#ref-84). Always distinguish ID token validation (authentication: check issuer, verify `aud` contains the `client_id`, and reject expired tokens) from API access-token authorization [[84]](#ref-84).
 
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant B as Browser
+    participant AS as Auth Server
+    participant RS as Resource Server
+    Note over C: Generate code_verifier, state,<br/>code_challenge = S256(code_verifier)
+    C->>B: Redirect to /authorize (client_id, redirect_uri,<br/>scope, state, code_challenge, S256)
+    B->>AS: Authorization request
+    AS-->>B: Authenticate user and obtain consent
+    B-->>C: Redirect to redirect_uri (code, state, iss)
+    Note over C: Verify state and iss
+    C->>AS: POST /token (code, redirect_uri, code_verifier)
+    Note over AS: Check S256(code_verifier) == code_challenge
+    AS-->>C: access_token (+ id_token if OIDC)
+    C->>RS: API request with access_token (check aud, exp, scope)
+```
+
 **JWT.** A JWT carries claims, and the claims can be protected in several ways [[85]](#ref-85). RFC 8725 describes two well-known attacks: a token that names the algorithm `none`, and a token that tricks a verifier into using an RSA public key as an HMAC secret. Its rule is that a verifier must accept only the algorithms that it expects [[86]](#ref-86). Set the accepted algorithms in your code, not from the token.
 
-**WebAuthn.** WebAuthn defines a web API for creating and using public-key credentials, scoped to the relying party, to authenticate users strongly [[87]](#ref-87). Level 3 became a W3C Recommendation on August 25, 2026 [[87]](#ref-87). A credential is bound to one site, so it cannot be replayed at a lookalike site.
+**WebAuthn.** WebAuthn defines a web API for creating and using public-key credentials, scoped to the relying party, to authenticate users strongly [[87]](#ref-87). Level 3 became a W3C Recommendation on August 25, 2026 [[87]](#ref-87). A credential is bound to one site, so it cannot be replayed at a lookalike site: the browser validates `rpId` against the page origin and signs `clientDataJSON` together with `rpIdHash`, causing lookalike domains to fail verification [[87]](#ref-87).
+
+```mermaid
+sequenceDiagram
+    participant RP as Relying Party
+    participant B as Browser
+    participant A as Authenticator
+    RP->>B: challenge, rpId, allowCredentials
+    Note over B: Verify rpId matches origin,<br/>build clientDataJSON and clientDataHash
+    B->>A: rpId, clientDataHash
+    Note over A: User gesture and key lookup by rpId
+    A-->>B: credentialId, authenticatorData (rpIdHash, flags), signature
+    B-->>RP: clientDataJSON, authenticatorData, signature
+    Note over RP: Verify challenge, origin, rpIdHash,<br/>and signature with stored public key
+```
 
 ## 7. Certificate pinning
 
